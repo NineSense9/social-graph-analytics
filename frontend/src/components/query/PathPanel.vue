@@ -4,6 +4,7 @@ import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { ArrowLeftRight, Route } from 'lucide-vue-next'
 import { queryApi } from '@/api'
 import { useWorkbenchStore } from '@/stores/workbenchStore'
+import { exportQueryJson } from '@/utils/exporters'
 import Segmented from '@/components/ui/Segmented.vue'
 import UserPicker from '@/components/ui/UserPicker.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -208,7 +209,12 @@ watch(
 
       <template v-else-if="result">
         <template v-if="result.res.reachable && pathNodes.length > 1">
-          <ResultHeader :ms="result.res.graph.meta.query_time_ms" :cypher="cypher">
+          <ResultHeader
+            :ms="result.res.graph.meta.query_time_ms"
+            :cypher="cypher"
+            exportable
+            @export="exportQueryJson(`shortest_path_${result.a}_${result.b}`, result.res)"
+          >
             <template v-if="hops === 1">{{ nameA }} 和 {{ nameB }} 直接相连。</template>
             <template v-else>
               {{ nameA }} 到 {{ nameB }}，中间隔了 <span class="num">{{ hops }}</span> 步。
@@ -223,7 +229,12 @@ watch(
         </template>
 
         <template v-else>
-          <ResultHeader :ms="result.res.graph.meta.query_time_ms" :cypher="cypher">
+          <ResultHeader
+            :ms="result.res.graph.meta.query_time_ms"
+            :cypher="cypher"
+            exportable
+            @export="exportQueryJson(`shortest_path_${result.a}_${result.b}`, result.res)"
+          >
             {{ nameA }} 和 {{ nameB }} 之间没有找到路径。
           </ResultHeader>
           <div class="tile result__empty">

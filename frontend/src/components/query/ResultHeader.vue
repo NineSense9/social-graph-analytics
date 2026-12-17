@@ -4,10 +4,14 @@
  * big sentence + latency pill + a collapsible "查看 Cypher 语句" code block.
  */
 import { computed, ref } from 'vue'
-import { Check, ChevronDown, Copy } from 'lucide-vue-next'
+import { Check, ChevronDown, Copy, Download } from 'lucide-vue-next'
 import LatencyPill from '@/components/ui/LatencyPill.vue'
 
-const props = defineProps<{ ms: number | null | undefined; cypher: string }>()
+const props = withDefaults(
+  defineProps<{ ms: number | null | undefined; cypher: string; exportable?: boolean }>(),
+  { exportable: false },
+)
+const emit = defineEmits<{ export: [] }>()
 
 const open = ref(false)
 const copied = ref(false)
@@ -79,6 +83,10 @@ async function copy() {
       </div>
       <div class="rh__meta">
         <LatencyPill :ms="ms" label="查询耗时" />
+        <button v-if="exportable" type="button" class="rh__toggle" @click="emit('export')">
+          <Download :size="14" :stroke-width="2" />
+          导出 JSON
+        </button>
         <button
           type="button"
           class="rh__toggle"

@@ -464,22 +464,35 @@ function toggleOverlay() {
 }
 .ribbon {
   fill-opacity: 0.44;
+  stroke: transparent;
+  stroke-width: 0;
   cursor: pointer;
   transition:
     fill-opacity var(--dur-2) var(--ease),
+    stroke-opacity var(--dur-2) var(--ease),
     filter var(--dur-2) var(--ease);
 }
-:root[data-theme='light'] .ribbon {
+:root[data-theme='light'] .ribbon:not(.is-on):not(.is-off) {
   fill-opacity: 0.36;
 }
 .ribbon.is-anom-idle {
   fill-opacity: 0.24;
 }
-.ribbon.is-on {
-  fill-opacity: 0.88;
+:root[data-theme='light'] .ribbon.is-anom-idle:not(.is-on):not(.is-off) {
+  fill-opacity: 0.24;
 }
-.ribbon.is-off {
-  fill-opacity: 0.05;
+.ribbon.is-on,
+:root[data-theme='light'] .ribbon.is-on {
+  fill-opacity: 0.92;
+  stroke: var(--text);
+  stroke-opacity: 0.16;
+  stroke-width: 1px;
+  filter: saturate(1.18);
+}
+.ribbon.is-off,
+:root[data-theme='light'] .ribbon.is-off {
+  fill-opacity: 0.045;
+  stroke-opacity: 0;
 }
 .chord__group {
   cursor: pointer;

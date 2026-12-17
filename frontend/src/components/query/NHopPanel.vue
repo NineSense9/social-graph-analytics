@@ -4,6 +4,7 @@ import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { Waypoints } from 'lucide-vue-next'
 import { queryApi } from '@/api'
 import { useWorkbenchStore } from '@/stores/workbenchStore'
+import { exportQueryJson } from '@/utils/exporters'
 import Segmented from '@/components/ui/Segmented.vue'
 import UserPicker from '@/components/ui/UserPicker.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -164,7 +165,12 @@ watch(
       <ResultSkeleton v-if="loading && !result" variant="bars" />
 
       <template v-else-if="result">
-        <ResultHeader :ms="result.res.graph.meta.query_time_ms" :cypher="cypher">
+        <ResultHeader
+          :ms="result.res.graph.meta.query_time_ms"
+          :cypher="cypher"
+          exportable
+          @export="exportQueryJson(`nhop_${result.uid}_${result.hops}hop`, result.res)"
+        >
           <template v-if="reached">
             <span class="num">{{ result.hops }}</span> 步之内，{{ centerName }} 就能触达全网
             <span class="num">{{ reachPctText }}%</span> 的人。

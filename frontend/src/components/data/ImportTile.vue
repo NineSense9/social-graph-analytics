@@ -2,11 +2,12 @@
 /** Import own CSV files, plus the quiet "clear everything" row. */
 import { ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { CheckCircle2, Upload } from 'lucide-vue-next'
+import { CheckCircle2, Download, Upload } from 'lucide-vue-next'
 import { datasetApi } from '@/api'
 import type { ImportCsvResponse } from '@/types/api'
 import { useWorkbenchStore } from '@/stores/workbenchStore'
 import { downloadTextFile, formatInt } from '@/utils/formatters'
+import { downloadServerGraph } from '@/utils/exporters'
 import UiButton from '@/components/ui/UiButton.vue'
 import LatencyPill from '@/components/ui/LatencyPill.vue'
 import CsvDropZone from './CsvDropZone.vue'
@@ -18,8 +19,20 @@ const edgesFile = ref<File | null>(null)
 const usersFile = ref<File | null>(null)
 const clearExisting = ref(true)
 const importing = ref(false)
+const exportingFmt = ref<'' | 'users_csv' | 'edges_csv' | 'json'>('')
 const clearing = ref(false)
 const result = ref<ImportCsvResponse | null>(null)
+
+async function handleExportGraph(format: 'users_csv' | 'edges_csv' | 'json') {
+  exportingFmt.value = format
+  try {
+    await downloadServerGraph(format)
+  } catch {
+    /* toast handled by axios interceptor */
+  } finally {
+    exportingFmt.value = ''
+  }
+}
 
 function downloadTemplate(kind: 'users' | 'edges') {
   const t = CSV_TEMPLATES[kind]
@@ -143,6 +156,45 @@ async function clearDatabase() {
       </div>
     </Transition>
 
+    <div class="import__export">
+      <div>
+        <p class="import__export-title">导出当前图数据</p>
+        <p class="import__export-sub">直接从 Neo4j 导出全量用户表（含 6 维特征与异常得分）、关系表或完整 JSON 图谱。</p>
+      </div>
+      <div class="import__export-btns">
+        <UiButton
+          variant="secondary"
+          size="sm"
+          :loading="exportingFmt === 'users_csv'"
+          :disabled="Boolean(exportingFmt) && exportingFmt !== 'users_csv'"
+          @click="handleExportGraph('users_csv')"
+        >
+          <Download v-if="exportingFmt !== 'users_csv'" :size="14" :stroke-width="2" />
+          导出用户 CSV
+        </UiButton>
+        <UiButton
+          variant="secondary"
+          size="sm"
+          :loading="exportingFmt === 'edges_csv'"
+          :disabled="Boolean(exportingFmt) && exportingFmt !== 'edges_csv'"
+          @click="handleExportGraph('edges_csv')"
+        >
+          <Download v-if="exportingFmt !== 'edges_csv'" :size="14" :stroke-width="2" />
+          导出关系 CSV
+        </UiButton>
+        <UiButton
+          variant="secondary"
+          size="sm"
+          :loading="exportingFmt === 'json'"
+          :disabled="Boolean(exportingFmt) && exportingFmt !== 'json'"
+          @click="handleExportGraph('json')"
+        >
+          <Download v-if="exportingFmt !== 'json'" :size="14" :stroke-width="2" />
+          导出全图 JSON
+        </UiButton>
+      </div>
+    </div>
+
     <div class="import__danger">
       <div>
         <p class="import__danger-title">清空数据库</p>
@@ -235,8 +287,32 @@ async function clearDatabase() {
   opacity: 0;
   transform: translateY(-4px);
 }
-.import__danger {
+.import__export {
   margin-top: var(--s-6);
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  flex-wrap: wrap;
+}
+.import__export-title {
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.import__export-sub {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+}
+.import__export-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.import__danger {
+  margin-top: var(--s-5);
   padding-top: var(--s-5);
   border-top: 1px solid var(--hairline);
   display: flex;

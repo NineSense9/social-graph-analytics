@@ -467,3 +467,36 @@ def test_memory_fallback_store_full_parity() -> None:
     assert det["total_nodes"] == 47
     assert len(det["method_results"]) == 4
 
+
+def test_export_dataset_formats(client: TestClient) -> None:
+    """验证 /api/datasets/export 支持 users_csv、edges_csv 与 json 三种导出格式。"""
+    edges_only = b"source,target,weight\nE01,E02,1.0\nE02,E03,2.0\n"
+    r_imp = client.post(
+        "/api/datasets/import-csv",
+        files={"edges_file": ("edges.csv", io.BytesIO(edges_only), "text/csv")},
+        data={"clear_existing": "true"},
+    )
+    assert r_imp.status_code == 200
+
+    r_u = client.get("/api/datasets/export", params={"format": "users_csv"})
+    assert r_u.status_code == 200
+    assert "text/csv" in r_u.headers["content-type"]
+    assert "attachment;" in r_u.headers["content-disposition"]
+    assert r_u.content.startswith(b"\xef\xbb\xbf")
+    text_u = r_u.content.decode("utf-8-sig")
+    assert "id,username,nickname" in text_u and "E01" in text_u
+
+    r_e = client.get("/api/datasets/export", params={"format": "edges_csv"})
+    assert r_e.status_code == 200
+    text_e = r_e.content.decode("utf-8-sig")
+    assert "source,target,relation_type,weight,created_at" in text_e and "E01,E02" in text_e
+
+    r_j = client.get("/api/datasets/export", params={"format": "json"})
+    assert r_j.status_code == 200
+    j_body = r_j.json()
+    assert j_body["node_count"] == 3
+    assert j_body["edge_count"] == 2
+    assert len(j_body["nodes"]) == 3
+    assert len(j_body["edges"]) == 2
+
+

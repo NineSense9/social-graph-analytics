@@ -110,6 +110,12 @@ export const datasetApi = {
   clearDatabase() {
     return http.delete<ClearDatasetResponse>('/datasets/clear').then((r) => r.data)
   },
+  exportDataset(format: 'users_csv' | 'edges_csv' | 'json') {
+    return http.get<Blob>('/datasets/export', {
+      params: { format },
+      responseType: 'blob',
+    })
+  },
 }
 
 export const graphApi = {

@@ -1,13 +1,18 @@
 <script setup lang="ts">
 /**
- * Four detection methods side by side, plus the signature comparison capsule strip.
+ * Slide 05: Four detection methods side-by-side with full Precision/Recall/AUC metrics,
+ * plus a rich bottom 2-column executive summary:
+ *   Left  → Per-anomaly-type recall matrix across all 4 methods
+ *   Right → Best model verdict, consensus stats, and direct CTAs (workbench + export report)
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowRight } from 'lucide-vue-next'
+import { ArrowRight, Download, Trophy } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
 import { anomalyApi } from '@/api'
 import { useWorkbenchStore } from '@/stores/workbenchStore'
+import { ANOMALY_TYPES, type AnomalyTypeKey } from '@/utils/palette'
+import { downloadTextFile } from '@/utils/formatters'
 import type { DetectAnomalyResponse, DetectionMethodId, MethodEvalResult } from '@/types/api'
 import { useInView } from './useInView'
 
@@ -20,12 +25,13 @@ const root = ref<HTMLElement | null>(null)
 const ioSeen = useInView(root, { threshold: 0.2 })
 const seen = computed(() => props.active || ioSeen.value)
 
-const METHODS: Array<{ id: DetectionMethodId; name: string; kind: string }> = [
-  { id: 'zscore', name: '多维 Z-Score', kind: '统计阈值基线' },
-  { id: 'lof', name: '局部离群因子 LOF', kind: '局部密度对比' },
-  { id: 'isolation_forest', name: '孤立森林', kind: '随机树空间切分' },
-  { id: 'embedding_if', name: '谱图嵌入 + 孤立森林', kind: '拓扑嵌入融合' },
+const METHODS: Array<{ id: DetectionMethodId; name: string; short: string; kind: string; desc: string }> = [
+  { id: 'zscore', name: '多维 Z-Score', short: 'Z-Score', kind: '统计阈值基线', desc: '度量特征偏离全网均值的标准差距离' },
+  { id: 'lof', name: '局部离群因子 LOF', short: 'LOF', kind: '局部密度对比', desc: '对比近邻局部密度，识别孤立稀疏点' },
+  { id: 'isolation_forest', name: '孤立森林', short: 'Isolation Forest', kind: '随机树空间切分', desc: '随机超平面递归切分六维结构空间' },
+  { id: 'embedding_if', name: '谱图嵌入 + 孤立森林', short: '谱图嵌入 + IF', kind: '拓扑嵌入融合', desc: '融合拉普拉斯谱向量，识破抱团水军' },
 ]
+const TYPE_KEYS: AnomalyTypeKey[] = ['spammer', 'clique', 'random_bot']
 
 const running = ref(false)
 const failed = ref(false)
@@ -54,7 +60,7 @@ async function run() {
       methods: ['zscore', 'lof', 'isolation_forest', 'embedding_if'],
       contamination,
       primary_method: 'embedding_if',
-      top_k: 20,
+      top_k: 50,
       write_back: false,
     })
     trustedVersion = version
@@ -87,7 +93,6 @@ const columns = computed(() => {
   const cols = METHODS.map((m) => ({ ...m, res: byId.get(m.id) ?? null }))
   const metric = (x: MethodEvalResult | null) => (x ? (hasTruth.value ? x.f1 ?? -1 : x.auc ?? -1) : -1)
   const best = Math.max(...cols.map((c) => metric(c.res)))
-  // Prefer the last method when tied for best (Spectral+IF)
   let bestIdx = -1
   cols.forEach((c, idx) => {
     if (hasTruth.value && c.res != null && metric(c.res) === best && best > 0) bestIdx = idx
@@ -95,21 +100,12 @@ const columns = computed(() => {
   return cols.map((c, idx) => ({ ...c, best: idx === bestIdx }))
 })
 
-const bestSummary = computed(() => {
-  const r = result.value
-  if (!r) return null
-  const winner = columns.value.find((c) => c.best)?.res
-  if (!winner || !r.has_ground_truth) return null
-  return {
-    f1: fmt(winner.f1 ?? undefined),
-    auc: fmt(winner.auc ?? undefined),
-    detail: `在 ${r.ground_truth_anomalies} 个真实异常账号中命中 ${winner.tp} 个 · 误报 ${winner.fp} · 漏报 ${winner.fn}`,
-  }
-})
+const bestCol = computed(() => columns.value.find((c) => c.best) ?? null)
 
 const fmt = (v: number | undefined) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2))
+const pct = (v: number | undefined) => (v == null || !Number.isFinite(v) ? '—' : `${Math.round(v * 100)}%`)
 
-/* Smooth count-up when scrolled into view or new result arrives */
+/* Smooth count-up when slide enters view */
 const animProgress = ref(0)
 let animRaf = 0
 function playCountUp() {
@@ -119,7 +115,7 @@ function playCountUp() {
     return
   }
   const start = performance.now()
-  const dur = 950
+  const dur = 880
   animProgress.value = 0
   const step = (now: number) => {
     const t = Math.min(1, (now - start) / dur)
@@ -137,6 +133,16 @@ watch(
   { immediate: true },
 )
 onBeforeUnmount(() => cancelAnimationFrame(animRaf))
+
+function exportSummaryJson() {
+  const r = result.value
+  if (!r) return
+  downloadTextFile(
+    `anomaly-eval-${new Date().toISOString().slice(0, 10)}.json`,
+    JSON.stringify(r, null, 2),
+    'application/json;charset=utf-8;',
+  )
+}
 </script>
 
 <template>
@@ -150,32 +156,48 @@ onBeforeUnmount(() => cancelAnimationFrame(animRaf))
       >
         <div class="mcard__top">
           <span class="mcard__kind">{{ c.kind }}</span>
-          <span v-if="c.best" class="mcard__crown">最佳表现</span>
+          <span v-if="c.best" class="mcard__crown">
+            <Trophy :size="12" :stroke-width="2.2" />
+            最佳表现
+          </span>
         </div>
         <h3 class="mcard__name">{{ c.name }}</h3>
+        <p class="mcard__desc">{{ c.desc }}</p>
 
         <template v-if="c.res">
           <template v-if="hasTruth">
             <div class="mcard__score-row">
               <span class="mcard__big num">{{ fmt((c.res.f1 ?? 0) * animProgress) }}</span>
               <span class="mcard__unit">F1</span>
+              <span class="mcard__time num">{{ c.res.runtime_ms.toFixed(1) }} ms</span>
             </div>
             <div class="mcard__bar">
               <span class="mcard__bar-fill" :style="{ width: `${Math.round((c.res.f1 || 0) * animProgress * 100)}%` }" />
             </div>
-            <div class="mcard__meta num">
-              <span>AUC {{ fmt(c.res.auc ?? undefined) }}</span>
-              <span>耗时 {{ c.res.runtime_ms.toFixed(1) }} ms</span>
-            </div>
+            <dl class="mcard__subgrid num">
+              <div>
+                <dt>精确率</dt>
+                <dd>{{ fmt(c.res.precision) }}</dd>
+              </div>
+              <div>
+                <dt>召回率</dt>
+                <dd>{{ fmt(c.res.recall) }}</dd>
+              </div>
+              <div>
+                <dt>AUC</dt>
+                <dd>{{ fmt(c.res.auc) }}</dd>
+              </div>
+            </dl>
+            <p class="mcard__hits num">
+              命中 {{ c.res.tp }} · 误报 {{ c.res.fp }} · 漏报 {{ c.res.fn }}
+            </p>
           </template>
           <template v-else>
             <div class="mcard__score-row">
-              <span class="mcard__big num">{{ c.res.predicted_count }}</span>
+              <span class="mcard__big num">{{ Math.round(c.res.predicted_count * animProgress) }}</span>
               <span class="mcard__unit">个可疑账号</span>
             </div>
-            <div class="mcard__meta num">
-              <span>耗时 {{ c.res.runtime_ms.toFixed(1) }} ms</span>
-            </div>
+            <p class="mcard__hits num">运行耗时 {{ c.res.runtime_ms.toFixed(1) }} ms</p>
           </template>
         </template>
       </div>
@@ -195,22 +217,70 @@ onBeforeUnmount(() => cancelAnimationFrame(animRaf))
       <UiButton variant="secondary" @click="run">重新运行检测</UiButton>
     </div>
 
-    <!-- Bottom signature capsule strip matching approved dark-story comp -->
-    <div class="summary-strip tile">
-      <div class="summary-strip__text num">
-        <template v-if="bestSummary">
-          <strong>四种算法同场对比 · 最佳 F1 {{ bestSummary.f1 }} · ROC-AUC {{ bestSummary.auc }}</strong>
-          <span class="summary-strip__sub">{{ bestSummary.detail }}</span>
-        </template>
-        <template v-else>
-          <strong>四种算法同场对比评估</strong>
-          <span class="summary-strip__sub">进入异常检测页可调整注入比例、查看分类型检出率与完整得分榜单</span>
-        </template>
+    <!-- Rich Bottom 2-Column Executive Panel -->
+    <div v-if="result" class="bottom-grid">
+      <div v-if="hasTruth" class="matrix-card tile">
+        <div class="matrix__head">
+          <h4 class="matrix__title">三类异常分算法检出率</h4>
+          <span class="matrix__sub">谱图嵌入补齐了传统统计对抱团水军的盲区</span>
+        </div>
+        <div class="matrix__table">
+          <div class="matrix__row matrix__row--head">
+            <span>算法</span>
+            <span v-for="tk in TYPE_KEYS" :key="tk">{{ ANOMALY_TYPES[tk].short }}</span>
+          </div>
+          <div
+            v-for="c in columns"
+            :key="c.id"
+            class="matrix__row"
+            :class="{ 'is-best': c.best }"
+          >
+            <span class="matrix__method">{{ c.short }}</span>
+            <span v-for="tk in TYPE_KEYS" :key="tk" class="matrix__cell num">
+              <span class="mbar">
+                <span
+                  class="mbar__fill"
+                  :class="{ 'is-zero': (c.res?.per_type_recall?.[tk] ?? 0) === 0 }"
+                  :style="{ width: `${Math.round((c.res?.per_type_recall?.[tk] ?? 0) * animProgress * 100)}%` }"
+                />
+              </span>
+              <span class="matrix__pct">{{ pct(c.res?.per_type_recall?.[tk]) }}</span>
+            </span>
+          </div>
+        </div>
       </div>
-      <button type="button" class="summary-strip__link" @click="router.push('/anomaly')">
-        <span>查看完整检测结果</span>
-        <ArrowRight :size="16" :stroke-width="2" />
-      </button>
+
+      <div class="verdict-card tile" :class="{ 'verdict-card--full': !hasTruth }">
+        <div class="verdict__body">
+          <template v-if="bestCol && bestCol.res && hasTruth">
+            <h4 class="verdict__title">
+              {{ bestCol.name }} 夺得最佳综合表现
+            </h4>
+            <p class="verdict__text num">
+              在 <strong>{{ result.ground_truth_anomalies }}</strong> 个真实异常账号中精准命中
+              <strong>{{ bestCol.res.tp }}</strong> 个（F1 <strong>{{ fmt(bestCol.res.f1) }}</strong> · ROC-AUC
+              <strong>{{ fmt(bestCol.res.auc) }}</strong>），四算法共同锁定
+              <strong>{{ result.overlap_summary?.consensus_count ?? 0 }}</strong> 个高置信度异常。
+            </p>
+          </template>
+          <template v-else>
+            <h4 class="verdict__title">四种算法同场检测已完成</h4>
+            <p class="verdict__text">
+              进入异常检测工作台可查看 7 组深度评估图表、调整异常占比阈值、现场注入新型异常并浏览得分排行。
+            </p>
+          </template>
+        </div>
+        <div class="verdict__actions">
+          <UiButton variant="primary" @click="router.push('/anomaly')">
+            <span>进入异常检测工作台</span>
+            <ArrowRight :size="16" :stroke-width="2" />
+          </UiButton>
+          <UiButton variant="secondary" @click="exportSummaryJson">
+            <Download :size="15" :stroke-width="2" />
+            <span>导出评估 JSON</span>
+          </UiButton>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -222,7 +292,7 @@ onBeforeUnmount(() => cancelAnimationFrame(animRaf))
   gap: var(--s-4);
 }
 .mcard {
-  padding: 24px 22px;
+  padding: 20px 20px 18px;
   display: flex;
   flex-direction: column;
   transition:
@@ -237,7 +307,7 @@ onBeforeUnmount(() => cancelAnimationFrame(animRaf))
 .mcard--best {
   border-color: var(--accent);
   background-image:
-    radial-gradient(ellipse 90% 70% at 50% 0%, var(--accent-soft), transparent 72%),
+    radial-gradient(ellipse 90% 65% at 50% 0%, var(--accent-soft), transparent 72%),
     var(--tile-sheen);
   box-shadow:
     0 0 0 1px var(--accent),
@@ -251,34 +321,44 @@ onBeforeUnmount(() => cancelAnimationFrame(animRaf))
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 24px;
+  min-height: 22px;
 }
 .mcard__kind {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--text-3);
 }
 .mcard__crown {
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
   font-weight: 600;
-  padding: 2px 10px;
+  padding: 2px 9px;
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent);
 }
 .mcard__name {
-  margin-top: 6px;
-  font-size: 19px;
-  font-weight: 600;
-  min-height: 2.6em;
+  margin-top: 5px;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.mcard__desc {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.45;
+  min-height: 2.8em;
 }
 .mcard__score-row {
-  margin-top: 16px;
+  margin-top: 12px;
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 7px;
 }
 .mcard__big {
-  font-size: 54px;
+  font-size: 46px;
   line-height: 1;
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -288,12 +368,17 @@ onBeforeUnmount(() => cancelAnimationFrame(animRaf))
   color: var(--accent);
 }
 .mcard__unit {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-2);
 }
+.mcard__time {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
 .mcard__bar {
-  margin-top: 16px;
+  margin-top: 12px;
   height: 5px;
   border-radius: 999px;
   background: var(--bg-raised-2);
@@ -304,59 +389,156 @@ onBeforeUnmount(() => cancelAnimationFrame(animRaf))
   height: 100%;
   border-radius: 999px;
   background: var(--text-3);
-  transition: width 700ms var(--ease);
 }
 .mcard--best .mcard__bar-fill {
   background: var(--accent);
 }
-.mcard__meta {
-  margin-top: 14px;
-  display: flex;
-  justify-content: space-between;
-  font-size: 13.5px;
-  color: var(--text-2);
+.mcard__subgrid {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.mcard__subgrid dt {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.mcard__subgrid dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text);
+}
+.mcard__hits {
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--text-3);
 }
 
-.summary-strip {
-  margin-top: var(--s-5);
-  padding: 18px 26px;
-  border-radius: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
+/* Bottom 2-column executive summary */
+.bottom-grid {
+  margin-top: var(--s-4);
+  display: grid;
+  grid-template-columns: minmax(0, 7.2fr) minmax(320px, 4.8fr);
+  gap: var(--s-4);
+  align-items: stretch;
 }
-.summary-strip__text {
+.matrix-card {
+  padding: 18px 22px;
+}
+.matrix__head {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px 16px;
-  font-size: 16px;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
 }
-.summary-strip__sub {
-  font-size: 14px;
+.matrix__title {
+  font-size: 16px;
+  font-weight: 650;
+}
+.matrix__sub {
+  font-size: 13px;
   color: var(--text-2);
 }
-.summary-strip__link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 0;
-  background: transparent;
-  color: var(--accent);
-  font-size: 15.5px;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 6px 10px;
-  border-radius: 999px;
-  transition:
-    background-color var(--dur-1) var(--ease),
-    transform var(--dur-1) var(--ease);
+.matrix__table {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
 }
-.summary-strip__link:hover {
-  background: var(--accent-soft);
-  transform: translateX(2px);
+.matrix__row {
+  display: grid;
+  grid-template-columns: 124px repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 14px;
+  font-size: 13.5px;
+}
+.matrix__row--head {
+  font-size: 12px;
+  color: var(--text-3);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--hairline);
+}
+.matrix__method {
+  font-weight: 500;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.matrix__row.is-best .matrix__method {
+  color: var(--accent);
+  font-weight: 650;
+}
+.matrix__cell {
+  display: grid;
+  grid-template-columns: 1fr 38px;
+  align-items: center;
+  gap: 8px;
+}
+.mbar {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--bg-raised-2);
+  overflow: hidden;
+}
+.mbar__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--text-2);
+}
+.matrix__row.is-best .mbar__fill {
+  background: var(--accent);
+}
+.mbar__fill.is-zero {
+  background: var(--danger);
+}
+.matrix__pct {
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: right;
+  color: var(--text);
+}
+
+.verdict-card {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  background-image:
+    radial-gradient(ellipse 85% 75% at 100% 0%, var(--accent-soft), transparent 72%),
+    var(--tile-sheen);
+}
+.verdict-card--full {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+}
+.verdict__title {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.verdict__text {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text-2);
+}
+.verdict__text strong {
+  color: var(--text);
+  font-weight: 650;
+}
+.verdict__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
 }
 
 .skel {
@@ -366,12 +548,12 @@ onBeforeUnmount(() => cancelAnimationFrame(animRaf))
   animation: skel-pulse 1.4s ease-in-out infinite;
 }
 .skel--big {
-  margin-top: 22px;
+  margin-top: 18px;
   width: 110px;
-  height: 54px;
+  height: 46px;
 }
 .skel--small {
-  margin-top: 18px;
+  margin-top: 16px;
   width: 100%;
   height: 16px;
 }
@@ -389,9 +571,12 @@ onBeforeUnmount(() => cancelAnimationFrame(animRaf))
   color: var(--text-2);
 }
 
-@media (max-width: 1020px) {
+@media (max-width: 1080px) {
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bottom-grid {
+    grid-template-columns: 1fr;
   }
 }
 @media (max-width: 600px) {

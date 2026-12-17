@@ -1,15 +1,24 @@
 ﻿<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { CircleAlert, Database, RefreshCw, ServerOff } from 'lucide-vue-next'
+import { ChevronDown, CircleAlert, Database, Download, RefreshCw, ServerOff } from 'lucide-vue-next'
 import { anomalyApi } from '@/api'
 import { useWorkbenchStore } from '@/stores/workbenchStore'
+import {
+  exportAnomalyRankingsCsv,
+  exportAnomalyReportJson,
+  exportAnomalyReportMarkdown,
+} from '@/utils/exporters'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import ControlTile from '@/components/anomaly/ControlTile.vue'
 import MethodScoreboard from '@/components/anomaly/MethodScoreboard.vue'
 import MetricBarsChart from '@/components/anomaly/MetricBarsChart.vue'
 import TypeRecallGrid from '@/components/anomaly/TypeRecallGrid.vue'
+import FeatureRadarChart from '@/components/anomaly/FeatureRadarChart.vue'
+import ScoreDistributionChart from '@/components/anomaly/ScoreDistributionChart.vue'
+import ConsensusHeatmapChart from '@/components/anomaly/ConsensusHeatmapChart.vue'
+import TradeoffChart from '@/components/anomaly/TradeoffChart.vue'
 import FeatureCompareChart from '@/components/anomaly/FeatureCompareChart.vue'
 import RankingList from '@/components/anomaly/RankingList.vue'
 import ResultsSkeleton from '@/components/anomaly/ResultsSkeleton.vue'
@@ -110,6 +119,14 @@ function retryBoot() {
   bootTimer = setTimeout(() => (bootTimedOut.value = true), 6000)
 }
 
+function handleExport(cmd: 'csv' | 'json' | 'md') {
+  const r = result.value
+  if (!r) return
+  if (cmd === 'csv') exportAnomalyRankingsCsv(r)
+  else if (cmd === 'json') exportAnomalyReportJson(r, datasetName.value)
+  else exportAnomalyReportMarkdown(r, datasetName.value)
+}
+
 // Demo-friendly: if nothing has been detected yet and the graph has data, run once.
 watch(
   stats,
@@ -172,13 +189,29 @@ onBeforeUnmount(() => {
             <h2 class="anomaly__h2">检测结果</h2>
             <p class="anomaly__meta num">{{ metaLine }}</p>
           </div>
-          <div v-if="stale" class="anomaly__stale" role="status">
-            <CircleAlert :size="18" :stroke-width="2" />
-            <span>数据已变化，重新运行检测以更新结果</span>
-            <UiButton variant="secondary" size="sm" @click="runDetection">
-              <RefreshCw :size="14" :stroke-width="2" />
-              重新运行检测
-            </UiButton>
+          <div class="anomaly__head-tools">
+            <div v-if="stale" class="anomaly__stale" role="status">
+              <CircleAlert :size="18" :stroke-width="2" />
+              <span>数据已变化，重新运行检测以更新结果</span>
+              <UiButton variant="secondary" size="sm" @click="runDetection">
+                <RefreshCw :size="14" :stroke-width="2" />
+                重新运行检测
+              </UiButton>
+            </div>
+            <el-dropdown trigger="click" @command="handleExport">
+              <UiButton variant="secondary" size="md">
+                <Download :size="15" :stroke-width="2" />
+                <span>导出检测报告</span>
+                <ChevronDown :size="14" :stroke-width="2" />
+              </UiButton>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="csv">导出异常得分排行（CSV / Excel）</el-dropdown-item>
+                  <el-dropdown-item command="json">导出完整评估数据（JSON）</el-dropdown-item>
+                  <el-dropdown-item command="md">导出论文实验摘要报告（Markdown）</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </div>
         </div>
 
@@ -194,6 +227,32 @@ onBeforeUnmount(() => {
             <h3 class="tile-title">三类异常各被找出了多少</h3>
             <p class="tile-sub">每类异常账号里，各算法找出了几成。</p>
             <TypeRecallGrid class="anomaly__chart" :result="result" :stats="stats" />
+          </section>
+        </div>
+
+        <div class="anomaly__pair">
+          <section v-if="result.feature_averages" class="tile anomaly__chart-tile">
+            <h3 class="tile-title">6 维结构特征画像雷达图</h3>
+            <p class="tile-sub">各维度归一化后叠加对比，直观看出三类异常如何偏离正常人轮廓。</p>
+            <FeatureRadarChart class="anomaly__chart" :result="result" />
+          </section>
+          <section class="tile anomaly__chart-tile">
+            <h3 class="tile-title">异常得分排序与阈值分离曲线</h3>
+            <p class="tile-sub">按主算法得分从高到低排列，红色圆点为真实异常，虚线为模型判定阈值。</p>
+            <ScoreDistributionChart class="anomaly__chart" :result="result" />
+          </section>
+        </div>
+
+        <div class="anomaly__pair">
+          <section class="tile anomaly__chart-tile">
+            <h3 class="tile-title">四算法预测一致性热力图</h3>
+            <p class="tile-sub">格内数字为两种算法检出集合的 Jaccard 相似度，越接近 1 越一致。</p>
+            <ConsensusHeatmapChart class="anomaly__chart" :result="result" />
+          </section>
+          <section class="tile anomaly__chart-tile">
+            <h3 class="tile-title">算法精度与运行耗时权衡</h3>
+            <p class="tile-sub">横轴为运行耗时（对数刻度），纵轴为 F1 得分，气泡大小代表 ROC-AUC。</p>
+            <TradeoffChart class="anomaly__chart" :result="result" />
           </section>
         </div>
 
@@ -267,6 +326,12 @@ onBeforeUnmount(() => {
   font-size: var(--fs-small);
   color: var(--text-2);
 }
+.anomaly__head-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
 .anomaly__stale {
   display: inline-flex;
   align-items: center;
@@ -291,7 +356,7 @@ onBeforeUnmount(() => {
 }
 .anomaly__chart {
   margin-top: var(--s-5);
-  flex: 1;
+  flex: 1 0 auto;
 }
 .anomaly__empty {
   padding: var(--s-5);

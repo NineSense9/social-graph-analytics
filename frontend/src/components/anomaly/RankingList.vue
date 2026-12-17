@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowRight } from 'lucide-vue-next'
+import { ArrowRight, Download } from 'lucide-vue-next'
 import AnomalyGlyph from '@/components/ui/AnomalyGlyph.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import PersonAvatar from '@/components/ui/PersonAvatar.vue'
 import Segmented from '@/components/ui/Segmented.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import { exportAnomalyRankingsCsv } from '@/utils/exporters'
 import { ANOMALY_TYPES, deptColorVar, type AnomalyTypeKey } from '@/utils/palette'
 import type { AnomalyRankingItem, DetectAnomalyResponse } from '@/types/api'
 import { METHOD_BY_ID, METHODS, score2 } from './anomalyMeta'
@@ -93,7 +94,13 @@ function open(r: AnomalyRankingItem) {
           按 {{ primary?.name ?? result.primary_method }} 的异常得分从高到低，点一行可以查看这个人的社交圈。
         </p>
       </div>
-      <Segmented v-if="hasGT" v-model="filter" :options="filterOptions" size="sm" />
+      <div class="rank__tools">
+        <Segmented v-if="hasGT" v-model="filter" :options="filterOptions" size="sm" />
+        <UiButton variant="secondary" size="sm" @click="exportAnomalyRankingsCsv(result)">
+          <Download :size="14" :stroke-width="2" />
+          导出排行 CSV
+        </UiButton>
+      </div>
     </header>
 
     <div class="rank__table">
@@ -184,6 +191,12 @@ function open(r: AnomalyRankingItem) {
   gap: var(--s-4);
   flex-wrap: wrap;
   margin-bottom: var(--s-5);
+}
+.rank__tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 .rank__row {
   display: grid;

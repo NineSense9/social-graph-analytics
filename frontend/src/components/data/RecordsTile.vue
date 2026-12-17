@@ -1,9 +1,12 @@
 <script setup lang="ts">
 /** Users and relations, one tile, switched with a segmented control. */
 import { computed, ref } from 'vue'
+import { ChevronDown, Download } from 'lucide-vue-next'
 import { useWorkbenchStore } from '@/stores/workbenchStore'
 import { formatInt } from '@/utils/formatters'
+import { downloadServerGraph } from '@/utils/exporters'
 import Segmented from '@/components/ui/Segmented.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 import UsersTable from './UsersTable.vue'
 import EdgesTable from './EdgesTable.vue'
 
@@ -15,8 +18,19 @@ const tabs: Array<{ label: string; value: Tab }> = [
   { label: '关系', value: 'edges' },
 ]
 const seen = ref<Record<Tab, boolean>>({ users: true, edges: false })
+const exporting = ref(false)
 function onTab(v: Tab) {
   seen.value[v] = true
+}
+async function handleExport(fmt: 'users_csv' | 'edges_csv' | 'json') {
+  exporting.value = true
+  try {
+    await downloadServerGraph(fmt)
+  } catch {
+    /* toast handled by axios interceptor */
+  } finally {
+    exporting.value = false
+  }
 }
 
 const sub = computed(() => {
@@ -33,7 +47,23 @@ const sub = computed(() => {
         <h2 id="records-title" class="section-title">用户和关系</h2>
         <p class="section-sub num">{{ sub }}</p>
       </div>
-      <Segmented v-model="tab" :options="tabs" @update:model-value="onTab" />
+      <div class="records__tools">
+        <el-dropdown trigger="click" @command="handleExport">
+          <UiButton variant="secondary" size="sm" :loading="exporting">
+            <Download v-if="!exporting" :size="14" :stroke-width="2" />
+            <span>导出数据</span>
+            <ChevronDown :size="13" :stroke-width="2" />
+          </UiButton>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="users_csv">导出全量用户表（users.csv）</el-dropdown-item>
+              <el-dropdown-item command="edges_csv">导出全量关系表（edges.csv）</el-dropdown-item>
+              <el-dropdown-item command="json">导出完整图谱数据（JSON）</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+        <Segmented v-model="tab" :options="tabs" @update:model-value="onTab" />
+      </div>
     </div>
     <!-- Keep each pane alive once opened so filters and page survive switching -->
     <UsersTable v-show="tab === 'users'" />
@@ -50,6 +80,13 @@ const sub = computed(() => {
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--s-4);
+  flex-wrap: wrap;
   margin-bottom: var(--s-5);
+}
+.records__tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 </style>

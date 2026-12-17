@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import csv
+import io
 import json
 import time
+from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import Response
 
 from app.config import get_settings
 from app.csv_utils import prepare_import_dataset
@@ -160,3 +164,80 @@ def clear_dataset() -> SimpleMessageResponse:
     store = get_graph_store()
     store.clear_all()
     return SimpleMessageResponse(message="图数据库已清空")
+
+
+@router.get("/export")
+def export_dataset(
+    format: Literal["users_csv", "edges_csv", "json"] = Query(
+        default="users_csv",
+        description="导出格式：users_csv / edges_csv / json",
+    ),
+) -> Response:
+    """导出当前图数据库中的全量用户表、关系表或完整 JSON 图谱。"""
+    store = get_graph_store()
+    users, edges = store.export_all()
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    if format == "json":
+        payload = {
+            "exported_at": datetime.now().isoformat(timespec="seconds"),
+            "storage_mode": store.storage_mode,
+            "node_count": len(users),
+            "edge_count": len(edges),
+            "nodes": users,
+            "edges": edges,
+        }
+        body = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+        return Response(
+            content=body,
+            media_type="application/json; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="social_graph_{stamp}.json"',
+            },
+        )
+
+    buf = io.StringIO()
+    if format == "users_csv":
+        fieldnames = [
+            "id",
+            "username",
+            "nickname",
+            "department",
+            "bio",
+            "account_age_days",
+            "post_count",
+            "is_anomaly",
+            "anomaly_type",
+            "degree",
+            "in_degree",
+            "out_degree",
+            "in_out_ratio",
+            "clustering_coef",
+            "pagerank",
+            "avg_neighbor_degree",
+            "reciprocity",
+            "anomaly_score",
+            "predicted_anomaly",
+        ]
+        writer = csv.DictWriter(buf, fieldnames=fieldnames, extrasaction="ignore")
+        writer.writeheader()
+        for u in users:
+            writer.writerow(u)
+        filename = f"social_graph_users_{stamp}.csv"
+    else:
+        fieldnames = ["source", "target", "relation_type", "weight", "created_at"]
+        writer = csv.DictWriter(buf, fieldnames=fieldnames, extrasaction="ignore")
+        writer.writeheader()
+        for e in edges:
+            writer.writerow(e)
+        filename = f"social_graph_edges_{stamp}.csv"
+
+    # Prepend UTF-8 BOM so Microsoft Excel renders Chinese characters cleanly
+    csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+        },
+    )

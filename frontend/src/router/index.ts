@@ -1,34 +1,47 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
-import WorkbenchView from '@/views/WorkbenchView.vue'
-import DataManageView from '@/views/DataManageView.vue'
-import AnomalyEvalView from '@/views/AnomalyEvalView.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
+  scrollBehavior(_to, _from, saved) {
+    return saved ?? { top: 0 }
+  },
   routes: [
     {
       path: '/',
-      redirect: '/workbench',
+      name: 'Home',
+      component: () => import('@/views/HomeView.vue'),
+      meta: { title: '总览', immersive: true },
     },
     {
-      path: '/workbench',
-      name: 'Workbench',
-      component: WorkbenchView,
-      meta: { title: '社交图谱与关系查询工作台' },
+      path: '/circle',
+      name: 'Circle',
+      component: () => import('@/views/CircleView.vue'),
+      meta: { title: '社交圈' },
     },
     {
-      path: '/data',
-      name: 'DataManage',
-      component: DataManageView,
-      meta: { title: '图数据导入与节点关系管理' },
+      path: '/query',
+      name: 'Query',
+      component: () => import('@/views/QueryView.vue'),
+      meta: { title: '关系查询' },
     },
     {
       path: '/anomaly',
-      name: 'AnomalyEval',
-      component: AnomalyEvalView,
-      meta: { title: '异常节点检测对比与评估' },
+      name: 'Anomaly',
+      component: () => import('@/views/AnomalyView.vue'),
+      meta: { title: '异常检测' },
     },
+    {
+      path: '/data',
+      name: 'Data',
+      component: () => import('@/views/DataView.vue'),
+      meta: { title: '数据管理' },
+    },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
+})
+
+router.afterEach((to) => {
+  document.title = `${(to.meta.title as string) || '总览'} · 社交图谱分析`
 })
 
 export default router

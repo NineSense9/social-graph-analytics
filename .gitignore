@@ -42,3 +42,11 @@ logs/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Design scratch & local decision mocks
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/build/
+.impeccable/config.local.json
+.impeccable/decision-payload.json
+.impeccable/build-brief.md

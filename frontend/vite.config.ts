@@ -26,7 +26,7 @@ export default defineConfig({
         manualChunks: {
           'vendor-vue': ['vue', 'vue-router'],
           'vendor-element': ['element-plus'],
-          'vendor-graph': ['cytoscape'],
+          'vendor-graph': ['force-graph', 'd3-force', 'd3-chord', 'd3-shape', 'd3-scale', 'd3-array'],
           'vendor-charts': ['echarts'],
         },
       },

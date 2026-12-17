@@ -1,0 +1,73 @@
+﻿/* Shared layout for the three query panels (loaded as <style scoped src>). */
+.panel {
+  display: block;
+}
+
+/* One control row inside a tile */
+.controls {
+  display: grid;
+  align-items: end;
+  gap: var(--s-4);
+  padding: var(--s-5) 28px 28px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.field__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  padding-left: 4px;
+}
+.field__ctl {
+  height: 40px;
+  display: flex;
+  align-items: center;
+}
+.field--action {
+  height: 40px;
+  justify-content: center;
+  align-self: end;
+}
+.field--action :deep(.ui-btn) {
+  height: 44px;
+  padding: 0 24px;
+}
+.controls__hint {
+  grid-column: 1 / -1;
+  font-size: var(--fs-small);
+  color: var(--warning);
+}
+
+/* Result area sits on the page ground, below the control tile */
+.result {
+  margin-top: var(--s-7);
+  transition: opacity var(--dur-2) var(--ease), filter var(--dur-2) var(--ease);
+}
+.result.is-stale {
+  opacity: 0.45;
+  filter: saturate(0.6);
+  pointer-events: none;
+}
+.result__body {
+  margin-top: var(--s-6);
+}
+.result__empty {
+  margin-top: var(--s-5);
+}
+.result > .result__empty:first-child {
+  margin-top: 0;
+}
+
+@media (max-width: 1100px) {
+  .controls {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .field--action {
+    grid-column: 1 / -1;
+    align-items: flex-start;
+  }
+}

@@ -1,0 +1,169 @@
+/* ==========================================================================
+   Design tokens — two themes, one vocabulary.
+   Dark is the default (keynote feel); light is tuned for classroom projectors.
+   Every component reads these variables; never hard-code colors in views.
+   ========================================================================== */
+
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg: #000000;
+  --bg-raised: #161617;
+  --bg-raised-2: #1f1f21;
+  --bg-inset: #0b0b0c;
+  --bg-hover: rgba(255, 255, 255, 0.06);
+  --bg-active: rgba(255, 255, 255, 0.1);
+  --nav-bg: rgba(16, 16, 17, 0.72);
+  --scrim: rgba(0, 0, 0, 0.6);
+
+  /* Lines */
+  --hairline: rgba(255, 255, 255, 0.09);
+  --hairline-strong: rgba(255, 255, 255, 0.16);
+
+  /* Text */
+  --text: #f5f5f7;
+  --text-2: #a1a1a6;
+  --text-3: #6e6e73;
+  --text-inverse: #1d1d1f;
+
+  /* Accent & states */
+  --accent: #2997ff;
+  --accent-hover: #47a6ff;
+  --accent-soft: rgba(41, 151, 255, 0.16);
+  --on-accent: #ffffff;
+  --danger: #ff453a;
+  --danger-soft: rgba(255, 69, 58, 0.16);
+  --success: #30d158;
+  --success-soft: rgba(48, 209, 88, 0.16);
+  --warning: #ffd60a;
+  --warning-soft: rgba(255, 214, 10, 0.14);
+
+  /* Primary CTA is inverted: white pill on black */
+  --cta-bg: #f5f5f7;
+  --cta-text: #1d1d1f;
+  --cta-hover: #ffffff;
+
+  /* Departments / communities (Apple dark system colors) */
+  --dept-1: #0a84ff;
+  --dept-2: #5e5ce6;
+  --dept-3: #bf5af2;
+  --dept-4: #ff375f;
+  --dept-5: #ff9f0a;
+  --dept-6: #40c8e0;
+  --dept-7: #30d158;
+  --dept-8: #ffd60a;
+
+  /* Anomaly types: one red family, told apart by glyph shape first */
+  --anom-spammer: #ff453a;
+  --anom-clique: #ff7b72;
+  --anom-bot: #e0242f;
+
+  /* Graph drawing */
+  --graph-link: rgba(255, 255, 255, 0.07);
+  --graph-link-strong: rgba(255, 255, 255, 0.35);
+  --graph-label: rgba(245, 245, 247, 0.82);
+  --graph-glow: 1;
+
+  --shadow-tile: none;
+  --shadow-pop: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f5f5f7;
+  --bg-raised: #ffffff;
+  --bg-raised-2: #f5f5f7;
+  --bg-inset: #ececf0;
+  --bg-hover: rgba(0, 0, 0, 0.04);
+  --bg-active: rgba(0, 0, 0, 0.07);
+  --nav-bg: rgba(255, 255, 255, 0.76);
+  --scrim: rgba(0, 0, 0, 0.32);
+
+  --hairline: rgba(0, 0, 0, 0.08);
+  --hairline-strong: rgba(0, 0, 0, 0.14);
+
+  --text: #1d1d1f;
+  --text-2: #6e6e73;
+  --text-3: #8e8e93;
+  --text-inverse: #f5f5f7;
+
+  --accent: #0071e3;
+  --accent-hover: #0077ed;
+  --accent-soft: rgba(0, 113, 227, 0.1);
+  --on-accent: #ffffff;
+  --danger: #e3302a;
+  --danger-soft: rgba(227, 48, 42, 0.1);
+  --success: #1f9d4d;
+  --success-soft: rgba(31, 157, 77, 0.1);
+  --warning: #b86e00;
+  --warning-soft: rgba(184, 110, 0, 0.1);
+
+  --cta-bg: #1d1d1f;
+  --cta-text: #f5f5f7;
+  --cta-hover: #000000;
+
+  --dept-1: #007aff;
+  --dept-2: #5856d6;
+  --dept-3: #af52de;
+  --dept-4: #ff2d55;
+  --dept-5: #ff9500;
+  --dept-6: #30b0c7;
+  --dept-7: #28a745;
+  --dept-8: #d4a300;
+
+  --anom-spammer: #e3302a;
+  --anom-clique: #f0605a;
+  --anom-bot: #b3121b;
+
+  --graph-link: rgba(0, 0, 0, 0.07);
+  --graph-link-strong: rgba(0, 0, 0, 0.4);
+  --graph-label: rgba(29, 29, 31, 0.85);
+  --graph-glow: 0;
+
+  --shadow-tile: 0 1px 2px rgba(0, 0, 0, 0.04), 0 10px 36px rgba(0, 0, 0, 0.06);
+  --shadow-pop: 0 24px 60px rgba(0, 0, 0, 0.16);
+}
+
+:root {
+  /* Type — one family, projector-safe sizes */
+  --font: 'MiSans VF', 'MiSans', -apple-system, 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
+  --fs-display: 72px;
+  --fs-h1: 48px;
+  --fs-h2: 32px;
+  --fs-h3: 22px;
+  --fs-body: 17px;
+  --fs-small: 15px;
+  --fs-caption: 13px;
+  --track-tight: -0.025em;
+
+  /* Shape */
+  --r-tile: 28px;
+  --r-card: 20px;
+  --r-control: 12px;
+  --r-pill: 999px;
+
+  /* Space (4px base) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+  --s-9: 96px;
+
+  /* Layout */
+  --nav-h: 56px;
+  --content-max: 1280px;
+  --page-pad: 40px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-1: 160ms;
+  --dur-2: 240ms;
+  --dur-3: 520ms;
+}

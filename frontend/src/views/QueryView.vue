@@ -86,9 +86,9 @@ watch(
       </div>
 
       <KeepAlive>
-        <PathPanel v-if="mode === 'path'" :preset="preset" @sync="(p) => onSync('path', p)" />
-        <FriendsPanel v-else-if="mode === 'friends'" :preset="preset" @sync="(p) => onSync('friends', p)" />
-        <NHopPanel v-else :preset="preset" @sync="(p) => onSync('nhop', p)" />
+        <PathPanel v-if="mode === 'path'" data-tour="query-path" :preset="preset" @sync="(p) => onSync('path', p)" />
+        <FriendsPanel v-else-if="mode === 'friends'" data-tour="query-friends" :preset="preset" @sync="(p) => onSync('friends', p)" />
+        <NHopPanel v-else data-tour="query-nhop" :preset="preset" @sync="(p) => onSync('nhop', p)" />
       </KeepAlive>
     </template>
   </main>

@@ -101,7 +101,7 @@ async function clearDatabase() {
 </script>
 
 <template>
-  <section class="tile import" aria-labelledby="import-title">
+  <section class="tile import" data-tour="data-import-export" aria-labelledby="import-title">
     <div class="import__head">
       <h2 id="import-title" class="section-title">导入自己的数据</h2>
       <p class="section-sub">上传 CSV 文件。只有关系表也可以，系统会根据关系自动补齐用户。</p>

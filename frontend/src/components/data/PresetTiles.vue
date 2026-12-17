@@ -72,7 +72,7 @@ async function usePreset(p: DatasetPreset, title: string, reload = false) {
 </script>
 
 <template>
-  <section class="presets" aria-labelledby="presets-title">
+  <section class="presets" data-tour="data-presets" aria-labelledby="presets-title">
     <div class="section-head">
       <h2 id="presets-title" class="section-title">选一份现成的数据</h2>
       <p class="section-sub">换数据会替换图里现有的内容，其他页面会跟着刷新。</p>

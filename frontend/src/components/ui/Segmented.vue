@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="T extends string | number">
 /** Apple-style segmented control. */
 defineProps<{
-  options: Array<{ label: string; value: T }>
+  options: Array<{ label: string; value: T; tourId?: string }>
   size?: 'sm' | 'md'
 }>()
 const model = defineModel<T>({ required: true })
@@ -17,6 +17,7 @@ const model = defineModel<T>({ required: true })
       class="seg__item"
       :class="{ 'is-active': model === opt.value }"
       :aria-selected="model === opt.value"
+      :data-tour="opt.tourId"
       @click="model = opt.value"
     >
       {{ opt.label }}

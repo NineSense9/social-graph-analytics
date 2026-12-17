@@ -163,6 +163,7 @@ onBeforeUnmount(() => {
       v-model:contamination="contamination"
       v-model:primary-method="primaryMethod"
       class="anomaly__control"
+      data-tour="anomaly-control"
       :stats="stats"
       :dataset-name="datasetName"
       :running="running"
@@ -230,7 +231,7 @@ onBeforeUnmount(() => {
           </section>
         </div>
 
-        <div class="anomaly__pair">
+        <div class="anomaly__pair" data-tour="anomaly-charts">
           <section v-if="result.feature_averages" class="tile anomaly__chart-tile">
             <h3 class="tile-title">6 维结构特征画像雷达图</h3>
             <p class="tile-sub">各维度归一化后叠加对比，直观看出三类异常如何偏离正常人轮廓。</p>
@@ -266,7 +267,7 @@ onBeforeUnmount(() => {
           />
         </section>
 
-        <RankingList :result="result" />
+        <RankingList :result="result" data-tour="anomaly-ranking" />
       </template>
 
       <section v-else-if="isEmpty" class="tile anomaly__empty">

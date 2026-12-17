@@ -20,10 +20,10 @@ export interface QueryPreset {
 
 export type QueryParams = Record<string, string>
 
-export const MODE_OPTIONS: Array<{ label: string; value: QueryMode }> = [
-  { label: '最短路径', value: 'path' },
-  { label: '好友列表', value: 'friends' },
-  { label: 'N 跳邻居', value: 'nhop' },
+export const MODE_OPTIONS: Array<{ label: string; value: QueryMode; tourId: string }> = [
+  { label: '最短路径', value: 'path', tourId: 'query-tab-path' },
+  { label: '好友列表', value: 'friends', tourId: 'query-tab-friends' },
+  { label: 'N 跳邻居', value: 'nhop', tourId: 'query-tab-nhop' },
 ]
 
 export const MAX_PATH_HOPS = 8

@@ -204,13 +204,26 @@ function onKeyDown(e: KeyboardEvent) {
   }
 }
 
+function onTourHomeSlide(e: Event) {
+  const idx = Number((e as CustomEvent<number>).detail)
+  if (!Number.isFinite(idx)) return
+  if (isDeckDesktop()) {
+    goToSlide(idx)
+  } else {
+    const el = deckEl.value?.children[idx] as HTMLElement | undefined
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+}
+
 onMounted(() => {
   window.addEventListener('keydown', onKeyDown)
+  window.addEventListener('tour:home-slide', onTourHomeSlide)
 })
 onBeforeUnmount(() => {
   cancelAnimationFrame(countRaf)
   if (wheelResetTimer) clearTimeout(wheelResetTimer)
   window.removeEventListener('keydown', onKeyDown)
+  window.removeEventListener('tour:home-slide', onTourHomeSlide)
 })
 
 async function loadSample() {
@@ -252,7 +265,7 @@ async function loadSample() {
           </EmptyState>
         </div>
 
-        <div v-else class="hero__copy">
+        <div v-else class="hero__copy" data-tour="home-telemetry">
           <h1 class="hero__title">
             真实的人际脉络，<br />
             <span class="hero__title-tone">藏不住伪装的<span class="hero__title-mark">异类</span>。</span>
@@ -305,7 +318,7 @@ async function loadSample() {
               <h2 class="beat__title">三种不是真人的账号，留下了三种形状。</h2>
               <p class="beat__lede">无需查看发言内容，仅凭连接拓扑就能将它们当场识别。</p>
             </header>
-            <div class="beat__body">
+            <div class="beat__body" data-tour="home-fingerprints">
               <FingerprintTiles :nodes="nodes" :edges="edges" :scores="scores" :active="activeSlide === 1" />
             </div>
           </div>
@@ -318,7 +331,7 @@ async function loadSample() {
               <h2 class="beat__title">{{ deptCount }} 个社群之间，谁和谁走得最近。</h2>
               <p class="beat__lede">每条渐变色带代表院系间的跨圈关注，悬停可追踪流向，也可一键叠加异常渗透。</p>
             </header>
-            <div class="beat__body">
+            <div class="beat__body" data-tour="home-chord">
               <DepartmentChord :nodes="nodes" :edges="edges" />
             </div>
           </div>
@@ -331,7 +344,7 @@ async function loadSample() {
               <h2 class="beat__title">把每个人投射到二维坐标，异类自己跑到了角落。</h2>
               <p class="beat__lede">横轴为连接数，纵轴为聚类系数——衡量一个人的好友之间彼此互相认识的紧密程度。</p>
             </header>
-            <div class="beat__body">
+            <div class="beat__body" data-tour="home-scatter">
               <DegreeScatter :nodes="nodes" />
             </div>
           </div>
@@ -344,7 +357,7 @@ async function loadSample() {
               <h2 class="beat__title">四种算法，同一份答卷。</h2>
               <p class="beat__lede">提取完全相同的六维结构特征，交给统计基线与谱图嵌入模型同场竞技。</p>
             </header>
-            <div class="beat__body">
+            <div class="beat__body" data-tour="home-algo">
               <AlgorithmResult :active="visited.has(4) || activeSlide === 4" />
             </div>
           </div>

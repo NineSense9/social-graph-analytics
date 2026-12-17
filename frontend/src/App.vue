@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from 'vue'
 import AppNav from '@/components/AppNav.vue'
+import SpotlightTour from '@/components/SpotlightTour.vue'
 import { useWorkbenchStore } from '@/stores/workbenchStore'
 
 const store = useWorkbenchStore()
@@ -17,6 +18,7 @@ onBeforeUnmount(() => {
 
 <template>
   <AppNav />
+  <SpotlightTour />
   <router-view v-slot="{ Component, route }">
     <transition name="page" mode="out-in">
       <component :is="Component" :key="route.path" />

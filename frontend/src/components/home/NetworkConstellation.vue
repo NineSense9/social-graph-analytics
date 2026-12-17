@@ -1090,7 +1090,7 @@ onBeforeUnmount(() => {
     />
 
     <!-- Interactive Spotlight Radar Capsule (bottom-right of galaxy stage) -->
-    <div v-if="radarOptions.length > 1" class="radar-bar" role="toolbar" aria-label="异常类型聚光雷达">
+    <div v-if="radarOptions.length > 1" class="radar-bar" data-tour="home-radar" role="toolbar" aria-label="异常类型聚光雷达">
       <button
         v-for="opt in radarOptions"
         :key="opt.id"

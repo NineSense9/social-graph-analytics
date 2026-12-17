@@ -13,9 +13,9 @@ import EdgesTable from './EdgesTable.vue'
 type Tab = 'users' | 'edges'
 const store = useWorkbenchStore()
 const tab = ref<Tab>('users')
-const tabs: Array<{ label: string; value: Tab }> = [
-  { label: '用户', value: 'users' },
-  { label: '关系', value: 'edges' },
+const tabs: Array<{ label: string; value: Tab; tourId: string }> = [
+  { label: '用户', value: 'users', tourId: 'data-tab-users' },
+  { label: '关系', value: 'edges', tourId: 'data-tab-edges' },
 ]
 const seen = ref<Record<Tab, boolean>>({ users: true, edges: false })
 const exporting = ref(false)
@@ -41,7 +41,7 @@ const sub = computed(() => {
 </script>
 
 <template>
-  <section class="tile records" aria-labelledby="records-title">
+  <section class="tile records" data-tour="data-records" aria-labelledby="records-title">
     <div class="records__head">
       <div>
         <h2 id="records-title" class="section-title">用户和关系</h2>

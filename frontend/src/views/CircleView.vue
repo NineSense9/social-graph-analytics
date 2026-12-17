@@ -79,9 +79,9 @@ const modeModel = computed<Mode>({
     }
   },
 })
-const modeOptions: Array<{ label: string; value: Mode }> = [
-  { label: '个人社交圈', value: 'ego' },
-  { label: '共同好友', value: 'common' },
+const modeOptions: Array<{ label: string; value: Mode; tourId: string }> = [
+  { label: '个人社交圈', value: 'ego', tourId: 'circle-tab-ego' },
+  { label: '共同好友', value: 'common', tourId: 'circle-tab-common' },
 ]
 
 // ---------------------------------------------------------------- mode A
@@ -238,7 +238,7 @@ const booting = computed(() => !users.value.length && !isEmptyDb.value)
           </p>
         </div>
 
-        <div class="circle__actions">
+        <div class="circle__actions" data-tour="circle-picker">
           <div v-if="mode === 'ego'" class="controls__pick">
             <UserPicker v-model="egoPicker" placeholder="搜索一个人的姓名或 ID" />
           </div>
@@ -264,7 +264,7 @@ const booting = computed(() => !users.value.length && !isEmptyDb.value)
 
       <!-- MODE A: Fits cleanly inside 100vh without vertical scrolling -->
       <div v-if="mode === 'ego'" class="grid">
-        <section class="tile ego-tile" aria-label="两层社交圈">
+        <section class="tile ego-tile" data-tour="circle-ego" aria-label="两层社交圈">
           <div v-if="egoError && !nhop && !nhopLoading" class="ego-error">
             <EmptyState title="没能载入这个人的社交圈" :text="egoError">
               <UiButton variant="secondary" @click="loadEgo(userId)">重试</UiButton>
@@ -272,13 +272,13 @@ const booting = computed(() => !users.value.length && !isEmptyDb.value)
           </div>
           <EgoRings v-else :data="nhop" :loading="nhopLoading || booting" @recenter="recenter" />
         </section>
-        <aside class="tile dossier-tile" aria-label="个人档案">
+        <aside class="tile dossier-tile" data-tour="circle-dossier" aria-label="个人档案">
           <PersonDossier :detail="detail" :loading="detailLoading || booting" @common="startCommon" />
         </aside>
       </div>
 
       <!-- MODE B -->
-      <section v-else class="tile" aria-label="共同好友">
+      <section v-else class="tile" data-tour="circle-common" aria-label="共同好友">
         <CommonFriends
           :a="personA"
           :b="personB"

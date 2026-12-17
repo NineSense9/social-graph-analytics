@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { ChevronDown, Moon, Sun, Check } from 'lucide-vue-next'
+import { ChevronDown, Compass, Moon, Sun, Check } from 'lucide-vue-next'
 import { useWorkbenchStore } from '@/stores/workbenchStore'
+import { useTourStore } from '@/stores/tourStore'
 import { theme, toggleTheme } from '@/stores/theme'
 
 const route = useRoute()
 const store = useWorkbenchStore()
+const tour = useTourStore()
 
 const tabs = [
   { to: '/', label: '总览' },
@@ -64,8 +66,19 @@ function isActive(to: string) {
       </nav>
 
       <div class="tools">
+        <button
+          type="button"
+          class="tour-trigger"
+          :class="{ 'is-active': tour.isOpen.value }"
+          aria-label="开启交互式功能导览"
+          @click="tour.openTour(route.path)"
+        >
+          <Compass :size="15" :stroke-width="2" />
+          <span>功能导览</span>
+        </button>
+
         <el-dropdown trigger="click" :disabled="store.isLoadingPreset.value" @command="(id: string) => store.loadPresetById(id, true)">
-          <button type="button" class="pill" :title="conn.text">
+          <button type="button" class="pill" data-tour="nav-dataset" :title="conn.text">
             <span class="dot" :class="`dot--${conn.cls}`" aria-hidden="true" />
             <span class="pill__text">{{ datasetLabel }}</span>
             <ChevronDown :size="14" :stroke-width="2" />
@@ -139,6 +152,8 @@ function isActive(to: string) {
   font-size: 16px;
   letter-spacing: -0.01em;
   justify-self: start;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .tabs {
@@ -153,6 +168,8 @@ function isActive(to: string) {
   font-size: 15px;
   color: var(--text-2);
   border-radius: var(--r-pill);
+  white-space: nowrap;
+  flex-shrink: 0;
   transition:
     color var(--dur-1) var(--ease),
     background-color var(--dur-1) var(--ease);
@@ -185,7 +202,38 @@ function isActive(to: string) {
   justify-self: end;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.tour-trigger {
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 13px;
+  border-radius: var(--r-pill);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--hairline-strong));
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+.tour-trigger:hover,
+.tour-trigger.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.tour-trigger:active {
+  transform: scale(0.97);
 }
 
 .dot {
@@ -230,6 +278,8 @@ function isActive(to: string) {
   color: var(--text);
   font-size: 13.5px;
   font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: background-color var(--dur-1) var(--ease);
 }
@@ -253,6 +303,8 @@ function isActive(to: string) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: background-color var(--dur-1) var(--ease);
 }

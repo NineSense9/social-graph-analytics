@@ -5,7 +5,7 @@
  */
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ChevronDown, Database } from 'lucide-vue-next'
+import { ArrowRight, ChevronDown, Database } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import NetworkConstellation from '@/components/home/NetworkConstellation.vue'
@@ -128,14 +128,17 @@ async function loadSample() {
           <template v-else>目前没有标注的异常账号。</template>
         </p>
         <div class="hero__actions">
-          <UiButton variant="primary" size="lg" @click="router.push('/anomaly')">开始检测</UiButton>
-          <UiButton variant="ghost" size="lg" @click="router.push('/circle')">看看某个人的社交圈</UiButton>
+          <UiButton variant="primary" size="lg" class="hero__cta" @click="router.push('/anomaly')">
+            <span>开始检测</span>
+            <ArrowRight :size="18" :stroke-width="2.1" class="hero__cta-arrow" />
+          </UiButton>
+          <UiButton variant="secondary" size="lg" @click="router.push('/circle')">看看某个人的社交圈</UiButton>
           <UiButton v-if="loadFailed" variant="secondary" size="lg" @click="load">重新读取</UiButton>
         </div>
       </div>
 
-      <button v-if="hasData" type="button" class="hero__hint" aria-label="向下滚动" @click="scrollToStory">
-        <ChevronDown :size="26" :stroke-width="1.8" />
+      <button v-if="hasData" type="button" class="hero__hint" aria-label="向下滚动查看结构指纹" @click="scrollToStory">
+        <ChevronDown :size="24" :stroke-width="1.9" />
       </button>
     </section>
 
@@ -194,9 +197,9 @@ async function loadSample() {
 .hero {
   position: relative;
   height: 100vh;
-  min-height: 640px;
+  min-height: 680px;
   overflow: hidden;
-  background: var(--bg);
+  background: var(--hero-bg);
 }
 .hero__graph {
   opacity: 0;
@@ -207,10 +210,10 @@ async function loadSample() {
 }
 .hero__copy {
   position: absolute;
-  left: max(var(--page-pad), calc((100vw - var(--content-max)) / 2 + var(--page-pad)));
-  bottom: max(72px, 9vh);
+  left: clamp(40px, 5vw, 96px);
+  bottom: clamp(64px, 9.5vh, 112px);
   z-index: 2;
-  max-width: min(500px, 44vw);
+  max-width: min(460px, 32vw);
   pointer-events: none;
 }
 .hero__copy > * {
@@ -219,28 +222,34 @@ async function loadSample() {
 .hero__title {
   font-size: var(--fs-display);
   font-weight: 700;
-  line-height: 1.08;
+  line-height: 1.1;
   letter-spacing: var(--track-tight);
   color: var(--text);
 }
 .hero__stats {
   margin-top: var(--s-5);
-  font-size: 21px;
+  font-size: 19px;
   color: var(--text-2);
   min-height: 1.5em;
 }
 .hero__alert {
-  margin-top: 4px;
-  font-size: 21px;
-  font-weight: 500;
+  margin-top: 6px;
+  font-size: 19px;
+  font-weight: 600;
   color: var(--danger);
 }
 .hero__actions {
   margin-top: var(--s-6);
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-3);
+  gap: 12px;
   align-items: center;
+}
+.hero__cta-arrow {
+  transition: transform var(--dur-1) var(--ease);
+}
+.hero__cta:hover .hero__cta-arrow {
+  transform: translateX(3px);
 }
 .hero__empty {
   position: absolute;
@@ -252,11 +261,11 @@ async function loadSample() {
 .hero__hint {
   position: absolute;
   left: 50%;
-  bottom: 20px;
+  bottom: 18px;
   transform: translateX(-50%);
   z-index: 2;
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   display: grid;
   place-items: center;
   border: 0;
@@ -266,19 +275,19 @@ async function loadSample() {
   cursor: pointer;
   transition:
     color var(--dur-1) var(--ease),
-    background-color var(--dur-1) var(--ease);
+    background-color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
 }
 .hero__hint:hover {
   color: var(--text);
   background: var(--bg-hover);
+  transform: translateX(-50%) translateY(2px);
 }
 
 /* ---------- Story beats ---------- */
 .beat {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  padding: var(--s-9) 0;
+  padding: 96px 0;
+  border-top: 1px solid var(--hairline);
 }
 .beat__inner {
   width: 100%;
@@ -288,23 +297,22 @@ async function loadSample() {
 }
 .beat__head {
   text-align: center;
-  margin-bottom: var(--s-8);
+  margin-bottom: 52px;
 }
 .beat__title {
   font-size: var(--fs-h1);
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.16;
   letter-spacing: var(--track-tight);
 }
 .beat__lede {
-  margin: var(--s-4) auto 0;
-  max-width: 46ch;
-  font-size: 19px;
+  margin: 14px auto 0;
+  max-width: 48ch;
+  font-size: 18px;
   color: var(--text-2);
 }
 .beat--last {
-  min-height: auto;
-  padding-bottom: var(--s-8);
+  padding-bottom: 88px;
 }
 
 .home__footer {
@@ -317,17 +325,29 @@ async function loadSample() {
   color: var(--text-3);
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 1200px) {
   .hero__title {
     font-size: 52px;
   }
+  .hero__copy {
+    max-width: min(420px, 36vw);
+  }
 }
-@media (max-width: 900px) {
+@media (max-width: 880px) {
+  .hero__copy {
+    left: 24px;
+    right: 24px;
+    bottom: 56px;
+    max-width: none;
+  }
   .hero__title {
-    font-size: 44px;
+    font-size: 42px;
+  }
+  .beat {
+    padding: 64px 0;
   }
   .beat__title {
-    font-size: 34px;
+    font-size: 32px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -10,13 +10,17 @@
 
   /* Surfaces */
   --bg: #000000;
-  --bg-raised: #161617;
-  --bg-raised-2: #1f1f21;
-  --bg-inset: #0b0b0c;
+  --hero-bg: radial-gradient(ellipse 64% 62% at 66% 48%, #0d1324 0%, #04050a 58%, #000000 100%);
+  --bg-raised: #141416;
+  --bg-raised-2: #1d1d20;
+  --bg-inset: #090a0d;
+  --stage-glow: radial-gradient(circle at 50% 50%, rgba(255, 69, 58, 0.09) 0%, rgba(9, 10, 13, 0) 70%);
   --bg-hover: rgba(255, 255, 255, 0.06);
-  --bg-active: rgba(255, 255, 255, 0.1);
-  --nav-bg: rgba(16, 16, 17, 0.72);
-  --scrim: rgba(0, 0, 0, 0.6);
+  --bg-active: rgba(255, 255, 255, 0.11);
+  --nav-bg: rgba(20, 20, 23, 0.76);
+  --nav-border: rgba(255, 255, 255, 0.11);
+  --nav-shadow: 0 12px 36px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --scrim: rgba(0, 0, 0, 0.62);
 
   /* Lines */
   --hairline: rgba(255, 255, 255, 0.09);
@@ -24,9 +28,9 @@
 
   /* Text */
   --text: #f5f5f7;
-  --text-2: #a1a1a6;
-  --text-3: #6e6e73;
-  --text-inverse: #1d1d1f;
+  --text-2: #a1a1aa;
+  --text-3: #71717a;
+  --text-inverse: #18181b;
 
   /* Accent & states */
   --accent: #2997ff;
@@ -42,7 +46,7 @@
 
   /* Primary CTA is inverted: white pill on black */
   --cta-bg: #f5f5f7;
-  --cta-text: #1d1d1f;
+  --cta-text: #141416;
   --cta-hover: #ffffff;
 
   /* Departments / communities (Apple dark system colors) */
@@ -51,87 +55,91 @@
   --dept-3: #bf5af2;
   --dept-4: #ff375f;
   --dept-5: #ff9f0a;
-  --dept-6: #40c8e0;
+  --dept-6: #32d2c8;
   --dept-7: #30d158;
   --dept-8: #ffd60a;
 
   /* Anomaly types: one red family, told apart by glyph shape first */
   --anom-spammer: #ff453a;
-  --anom-clique: #ff7b72;
+  --anom-clique: #ff6961;
   --anom-bot: #e0242f;
 
   /* Graph drawing */
-  --graph-link: rgba(255, 255, 255, 0.07);
-  --graph-link-strong: rgba(255, 255, 255, 0.35);
-  --graph-label: rgba(245, 245, 247, 0.82);
+  --graph-link: rgba(255, 255, 255, 0.08);
+  --graph-link-strong: rgba(255, 255, 255, 0.38);
+  --graph-label: rgba(245, 245, 247, 0.9);
   --graph-glow: 1;
 
-  --shadow-tile: none;
-  --shadow-pop: 0 24px 60px rgba(0, 0, 0, 0.55);
+  --shadow-tile: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 18px 44px rgba(0, 0, 0, 0.38);
+  --shadow-pop: 0 24px 60px rgba(0, 0, 0, 0.58);
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --bg: #f5f5f7;
+  --bg: #f4f5f8;
+  --hero-bg: radial-gradient(ellipse 66% 64% at 66% 48%, #ffffff 0%, #f4f5f9 64%, #eaecf2 100%);
   --bg-raised: #ffffff;
-  --bg-raised-2: #f5f5f7;
-  --bg-inset: #ececf0;
-  --bg-hover: rgba(0, 0, 0, 0.04);
-  --bg-active: rgba(0, 0, 0, 0.07);
-  --nav-bg: rgba(255, 255, 255, 0.76);
-  --scrim: rgba(0, 0, 0, 0.32);
+  --bg-raised-2: #f3f4f7;
+  --bg-inset: #f6f7fb;
+  --stage-glow: radial-gradient(circle at 50% 50%, rgba(227, 48, 42, 0.07) 0%, rgba(246, 247, 251, 0) 70%);
+  --bg-hover: rgba(15, 23, 42, 0.045);
+  --bg-active: rgba(15, 23, 42, 0.08);
+  --nav-bg: rgba(255, 255, 255, 0.84);
+  --nav-border: rgba(15, 23, 42, 0.07);
+  --nav-shadow: 0 8px 28px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --scrim: rgba(15, 23, 42, 0.32);
 
-  --hairline: rgba(0, 0, 0, 0.08);
-  --hairline-strong: rgba(0, 0, 0, 0.14);
+  --hairline: rgba(15, 23, 42, 0.07);
+  --hairline-strong: rgba(15, 23, 42, 0.13);
 
-  --text: #1d1d1f;
-  --text-2: #6e6e73;
+  --text: #18181b;
+  --text-2: #52525b;
   --text-3: #8e8e93;
   --text-inverse: #f5f5f7;
 
-  --accent: #0071e3;
+  --accent: #0066cc;
   --accent-hover: #0077ed;
-  --accent-soft: rgba(0, 113, 227, 0.1);
+  --accent-soft: rgba(0, 102, 204, 0.1);
   --on-accent: #ffffff;
-  --danger: #e3302a;
-  --danger-soft: rgba(227, 48, 42, 0.1);
+  --danger: #e12d28;
+  --danger-soft: rgba(225, 45, 40, 0.1);
   --success: #1f9d4d;
-  --success-soft: rgba(31, 157, 77, 0.1);
+  --success-soft: rgba(31, 157, 77, 0.11);
   --warning: #b86e00;
   --warning-soft: rgba(184, 110, 0, 0.1);
 
-  --cta-bg: #1d1d1f;
-  --cta-text: #f5f5f7;
+  --cta-bg: #18181b;
+  --cta-text: #ffffff;
   --cta-hover: #000000;
 
-  --dept-1: #007aff;
-  --dept-2: #5856d6;
-  --dept-3: #af52de;
-  --dept-4: #ff2d55;
-  --dept-5: #ff9500;
-  --dept-6: #30b0c7;
-  --dept-7: #28a745;
+  --dept-1: #1d7dfa;
+  --dept-2: #5b57e6;
+  --dept-3: #a855f7;
+  --dept-4: #f43f6e;
+  --dept-5: #f5941e;
+  --dept-6: #18b5a8;
+  --dept-7: #22a559;
   --dept-8: #d4a300;
 
-  --anom-spammer: #e3302a;
-  --anom-clique: #f0605a;
-  --anom-bot: #b3121b;
+  --anom-spammer: #e12d28;
+  --anom-clique: #ef5350;
+  --anom-bot: #b91c1c;
 
-  --graph-link: rgba(0, 0, 0, 0.07);
-  --graph-link-strong: rgba(0, 0, 0, 0.4);
-  --graph-label: rgba(29, 29, 31, 0.85);
+  --graph-link: rgba(15, 23, 42, 0.08);
+  --graph-link-strong: rgba(15, 23, 42, 0.42);
+  --graph-label: #1e293b;
   --graph-glow: 0;
 
-  --shadow-tile: 0 1px 2px rgba(0, 0, 0, 0.04), 0 10px 36px rgba(0, 0, 0, 0.06);
-  --shadow-pop: 0 24px 60px rgba(0, 0, 0, 0.16);
+  --shadow-tile: 0 2px 6px rgba(15, 23, 42, 0.03), 0 14px 38px rgba(15, 23, 42, 0.06);
+  --shadow-pop: 0 24px 60px rgba(15, 23, 42, 0.15);
 }
 
 :root {
   /* Type — one family, projector-safe sizes */
   --font: 'MiSans VF', 'MiSans', -apple-system, 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
-  --fs-display: 72px;
-  --fs-h1: 48px;
+  --fs-display: 64px;
+  --fs-h1: 44px;
   --fs-h2: 32px;
   --fs-h3: 22px;
   --fs-body: 17px;
@@ -140,8 +148,8 @@
   --track-tight: -0.025em;
 
   /* Shape */
-  --r-tile: 28px;
-  --r-card: 20px;
+  --r-tile: 26px;
+  --r-card: 18px;
   --r-control: 12px;
   --r-pill: 999px;
 
@@ -154,11 +162,11 @@
   --s-6: 32px;
   --s-7: 48px;
   --s-8: 64px;
-  --s-9: 96px;
+  --s-9: 88px;
 
   /* Layout */
-  --nav-h: 56px;
-  --content-max: 1280px;
+  --nav-h: 54px;
+  --content-max: 1320px;
   --page-pad: 40px;
 
   /* Motion */

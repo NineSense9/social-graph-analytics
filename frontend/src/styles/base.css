@@ -80,22 +80,22 @@ button {
   font-feature-settings: 'tnum' 1;
 }
 
-/* Page container used by every working page */
+/* Page container used by every working page (clears floating capsule navbar) */
 .page {
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: calc(var(--nav-h) + var(--s-7)) var(--page-pad) var(--s-9);
+  padding: calc(var(--nav-h) + 22px + var(--s-7)) var(--page-pad) var(--s-9);
 }
 
 .page-title {
   font-size: var(--fs-h1);
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.12;
 }
 
 .page-lede {
   margin-top: var(--s-3);
-  font-size: 19px;
+  font-size: 18px;
   color: var(--text-2);
   max-width: 62ch;
 }
@@ -106,9 +106,6 @@ button {
   border-radius: var(--r-tile);
   box-shadow: var(--shadow-tile);
   border: 1px solid var(--hairline);
-}
-:root[data-theme='light'] .tile {
-  border-color: transparent;
 }
 
 .tile-title {

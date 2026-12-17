@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
  * Three anomaly fingerprints. Each tile describes ONE real representative account
- * of that type (highest anomaly score, then highest out-degree) in plain words.
+ * of that type (sorted by defining structural trait first) in plain words.
  */
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ArrowUpRight } from 'lucide-vue-next'
 import AnomalyGlyph from '@/components/ui/AnomalyGlyph.vue'
 import type { GraphEdge, GraphNode } from '@/types/api'
 import { ANOMALY_TYPES, type AnomalyTypeKey } from '@/utils/palette'
@@ -21,13 +22,14 @@ const router = useRouter()
 const TYPES: AnomalyTypeKey[] = ['spammer', 'clique', 'random_bot']
 
 const tileEls = TYPES.map(() => ref<HTMLElement | null>(null))
-const inView = tileEls.map((el) => useInView(el, { threshold: 0.45 }))
+const inView = tileEls.map((el) => useInView(el, { threshold: 0.35 }))
 
 const fmt2 = (v: number) => (Number.isFinite(v) ? v.toFixed(2) : '—')
 
 interface Metric {
   label: string
   value: string
+  highlight?: boolean
 }
 interface Tile {
   type: AnomalyTypeKey
@@ -53,7 +55,7 @@ const tiles = computed<Tile[]>(() => {
   }
   const scoreText = (n: GraphNode) => {
     const s = scoreOf(n)
-    return s == null ? '尚未检测' : fmt2(s)
+    return s == null ? '待检' : fmt2(s)
   }
 
   return TYPES.map((type) => {
@@ -78,6 +80,7 @@ const tiles = computed<Tile[]>(() => {
     const rep = [...group].sort(
       (a, b) => primaryTrait(b) - primaryTrait(a) || (scoreOf(b) ?? -1) - (scoreOf(a) ?? -1),
     )[0]
+
     let sentence = ''
     let metrics: Metric[] = []
     if (type === 'spammer') {
@@ -85,26 +88,22 @@ const tiles = computed<Tile[]>(() => {
       metrics = [
         { label: '出度', value: String(rep.out_degree) },
         { label: '聚类系数', value: fmt2(rep.clustering_coef) },
-        { label: '异常得分', value: scoreText(rep) },
+        { label: '异常得分', value: scoreText(rep), highlight: true },
       ]
     } else if (type === 'clique') {
       sentence = `${group.length} 个号互相全关注，抱团刷热度`
       metrics = [
         { label: '聚类系数', value: fmt2(rep.clustering_coef) },
         { label: '互关率', value: `${Math.round((rep.reciprocity || 0) * 100)}%` },
-        { label: '异常得分', value: scoreText(rep) },
+        { label: '异常得分', value: scoreText(rep), highlight: true },
       ]
     } else {
-      const deptSet = new Set<string>()
-      neighbors.get(rep.id)?.forEach((id) => {
-        const nb = byId.get(id)
-        if (nb && nb.is_anomaly !== 1) deptSet.add(nb.department)
-      })
-      sentence = `连到 ${deptSet.size} 个院系，好友之间互不认识`
+      const dCount = deptDegree(rep)
+      sentence = `随机连接 ${dCount} 个院系，好友之间互不认识`
       metrics = [
-        { label: '跨院连接', value: String(deptSet.size) },
+        { label: '跨院连接', value: String(dCount) },
         { label: '聚类系数', value: fmt2(rep.clustering_coef) },
-        { label: '异常得分', value: scoreText(rep) },
+        { label: '异常得分', value: scoreText(rep), highlight: true },
       ]
     }
     return { type, label, node: rep, sentence, metrics }
@@ -130,19 +129,29 @@ function open(t: Tile) {
       @click="open(t)"
     >
       <div class="print__stage">
-        <AnomalyGlyph :type="t.type" :size="220" :play="inView[i].value" />
+        <AnomalyGlyph :type="t.type" :size="244" :play="inView[i].value" />
       </div>
       <div class="print__body">
         <h3 class="print__title">{{ t.label }}</h3>
         <p class="print__line">{{ t.sentence }}</p>
-        <p v-if="t.metrics.length" class="print__metrics num">
-          <span v-for="(m, j) in t.metrics" :key="m.label">
-            <template v-if="j"> · </template>{{ m.label }} {{ m.value }}
+        <div v-if="t.metrics.length" class="print__metrics num">
+          <span
+            v-for="m in t.metrics"
+            :key="m.label"
+            class="metric-chip"
+            :class="{ 'metric-chip--danger': m.highlight }"
+          >
+            <span class="metric-chip__k">{{ m.label }}</span>
+            <strong class="metric-chip__v">{{ m.value }}</strong>
           </span>
-        </p>
-        <p v-if="t.node" class="print__who">
-          {{ t.node.nickname || t.node.id }}<span class="print__go">看看它的社交圈</span>
-        </p>
+        </div>
+        <div v-if="t.node" class="print__who">
+          <span>代表样本：{{ t.node.nickname || t.node.id }}</span>
+          <span class="print__go">
+            查看社交圈
+            <ArrowUpRight :size="14" :stroke-width="2" />
+          </span>
+        </div>
       </div>
     </component>
   </div>
@@ -157,7 +166,7 @@ function open(t: Tile) {
 .print {
   display: flex;
   flex-direction: column;
-  padding: 18px;
+  padding: 20px;
   text-align: left;
   color: inherit;
   font: inherit;
@@ -171,7 +180,7 @@ function open(t: Tile) {
 }
 .print--link:hover {
   border-color: var(--hairline-strong);
-  transform: translateY(-2px);
+  transform: translateY(-4px);
   box-shadow: var(--shadow-pop);
 }
 .print--link:active {
@@ -182,43 +191,82 @@ function open(t: Tile) {
   place-items: center;
   aspect-ratio: 4 / 3;
   border-radius: var(--r-card);
-  background: var(--bg-inset);
+  background-color: var(--bg-inset);
+  background-image: var(--stage-glow);
+  border: 1px solid var(--hairline);
   overflow: hidden;
 }
 .print__body {
-  padding: 20px 6px 6px;
+  padding: 22px 6px 4px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
 }
 .print__title {
-  font-size: var(--fs-h3);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }
 .print__line {
   margin-top: 6px;
-  font-size: var(--fs-body);
+  font-size: 16.5px;
   color: var(--text-2);
 }
 .print__metrics {
-  margin-top: 14px;
-  font-size: var(--fs-caption);
-  color: var(--text-3);
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.metric-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--bg-raised-2);
+  border: 1px solid var(--hairline);
+  font-size: 13px;
+}
+.metric-chip__k {
+  color: var(--text-2);
+}
+.metric-chip__v {
+  font-weight: 600;
+  color: var(--text);
+}
+.metric-chip--danger {
+  background: var(--danger-soft);
+  border-color: transparent;
+}
+.metric-chip--danger .metric-chip__k,
+.metric-chip--danger .metric-chip__v {
+  color: var(--danger);
 }
 .print__who {
-  margin-top: 14px;
+  margin-top: auto;
+  padding-top: 18px;
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: var(--fs-caption);
+  font-size: 13.5px;
   color: var(--text-3);
 }
 .print__go {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   color: var(--accent);
-  opacity: 0;
-  transition: opacity var(--dur-2) var(--ease);
+  font-weight: 500;
+  opacity: 0.85;
+  transition:
+    opacity var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
 }
-.print--link:hover .print__go,
-.print--link:focus-visible .print__go {
+.print--link:hover .print__go {
   opacity: 1;
+  transform: translateX(2px);
 }
 @media (max-width: 960px) {
   .prints {

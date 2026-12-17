@@ -1,11 +1,10 @@
 <script setup lang="ts">
 /**
- * Four detection methods side by side. Uses the cached detection result if it matches
- * the current graph, otherwise runs detection (no write-back) the first time this
- * section scrolls into view.
+ * Four detection methods side by side, plus the signature comparison capsule strip.
  */
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { ArrowRight } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
 import { anomalyApi } from '@/api'
 import { useWorkbenchStore } from '@/stores/workbenchStore'
@@ -19,15 +18,14 @@ const root = ref<HTMLElement | null>(null)
 const seen = useInView(root, { threshold: 0.2 })
 
 const METHODS: Array<{ id: DetectionMethodId; name: string; kind: string }> = [
-  { id: 'zscore', name: 'Z-Score', kind: '统计方法' },
-  { id: 'lof', name: 'LOF', kind: '局部密度' },
-  { id: 'isolation_forest', name: 'Isolation Forest', kind: '机器学习' },
-  { id: 'embedding_if', name: '谱图嵌入 + 孤立森林', kind: '图嵌入 + 机器学习' },
+  { id: 'zscore', name: '多维 Z-Score', kind: '统计阈值基线' },
+  { id: 'lof', name: '局部离群因子 LOF', kind: '局部密度对比' },
+  { id: 'isolation_forest', name: '孤立森林', kind: '随机树空间切分' },
+  { id: 'embedding_if', name: '谱图嵌入 + 孤立森林', kind: '拓扑嵌入融合' },
 ]
 
 const running = ref(false)
 const failed = ref(false)
-/** Graph version the cached result is trusted for; a mutation invalidates it. */
 let trustedVersion = `${store.graphVersion.value}|${store.activePresetId.value}`
 
 const result = computed<DetectAnomalyResponse | null>(() => {
@@ -72,7 +70,7 @@ watch(
   },
   { immediate: true },
 )
-// A dataset change should allow a fresh attempt even after a failure.
+
 watch([store.graphVersion, store.activePresetId], () => {
   failed.value = false
 })
@@ -84,21 +82,26 @@ const columns = computed(() => {
   if (!r) return []
   const byId = new Map<string, MethodEvalResult>(r.method_results.map((m) => [m.method, m]))
   const cols = METHODS.map((m) => ({ ...m, res: byId.get(m.id) ?? null }))
-  const metric = (x: MethodEvalResult | null) => (x ? (hasTruth.value ? x.f1 : x.auc) : -1)
+  const metric = (x: MethodEvalResult | null) => (x ? (hasTruth.value ? x.f1 ?? -1 : x.auc ?? -1) : -1)
   const best = Math.max(...cols.map((c) => metric(c.res)))
-  return cols.map((c) => ({ ...c, best: hasTruth.value && c.res != null && metric(c.res) === best && best > 0 }))
+  // Prefer the last method when tied for best (Spectral+IF)
+  let bestIdx = -1
+  cols.forEach((c, idx) => {
+    if (hasTruth.value && c.res != null && metric(c.res) === best && best > 0) bestIdx = idx
+  })
+  return cols.map((c, idx) => ({ ...c, best: idx === bestIdx }))
 })
 
-const summary = computed(() => {
+const bestSummary = computed(() => {
   const r = result.value
-  if (!r) return ''
-  if (!r.has_ground_truth) {
-    return '这份数据没有标注哪些账号是假的，所以算不出 F1。每种算法都会给每个账号打一个异常得分，得分越高越可疑；下面是每种算法圈出的可疑账号数。'
+  if (!r) return null
+  const winner = columns.value.find((c) => c.best)?.res
+  if (!winner || !r.has_ground_truth) return null
+  return {
+    f1: fmt(winner.f1 ?? undefined),
+    auc: fmt(winner.auc ?? undefined),
+    detail: `在 ${r.ground_truth_anomalies} 个真实异常账号中命中 ${winner.tp} 个 · 误报 ${winner.fp} · 漏报 ${winner.fn}`,
   }
-  const best = columns.value.find((c) => c.best)?.res
-  if (!best) return ''
-  const label = METHODS.find((m) => m.id === best.method)?.name ?? best.method_label
-  return `${label} 在 ${r.ground_truth_anomalies} 个真实异常账号中找出了 ${best.tp} 个，误报 ${best.fp} 个，漏掉 ${best.fn} 个。`
 })
 
 const fmt = (v: number | undefined) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2))
@@ -106,113 +109,211 @@ const fmt = (v: number | undefined) => (v == null || !Number.isFinite(v) ? '—'
 
 <template>
   <div ref="root" class="result">
-    <div class="board tile" :aria-busy="running">
-      <template v-if="result">
-        <div
-          v-for="c in columns"
-          :key="c.id"
-          class="col"
-          :class="{ 'col--best': c.best }"
-        >
-          <p class="col__name">{{ c.name }}</p>
-          <p class="col__kind">{{ c.kind }}</p>
-          <template v-if="c.res">
-            <template v-if="hasTruth">
-              <p class="col__big num">{{ fmt(c.res.f1) }}</p>
-              <p class="col__unit">F1</p>
-              <p class="col__sub num">AUC {{ fmt(c.res.auc) }}</p>
-            </template>
-            <template v-else>
-              <p class="col__big num">{{ c.res.predicted_count }}</p>
-              <p class="col__unit">个可疑账号</p>
-              <p class="col__sub num">用时 {{ c.res.runtime_ms.toFixed(0) }} ms</p>
-            </template>
+    <div v-if="result" class="cards">
+      <div
+        v-for="c in columns"
+        :key="c.id"
+        class="mcard tile"
+        :class="{ 'mcard--best': c.best }"
+      >
+        <div class="mcard__top">
+          <span class="mcard__kind">{{ c.kind }}</span>
+          <span v-if="c.best" class="mcard__crown">最佳表现</span>
+        </div>
+        <h3 class="mcard__name">{{ c.name }}</h3>
+
+        <template v-if="c.res">
+          <template v-if="hasTruth">
+            <div class="mcard__score-row">
+              <span class="mcard__big num">{{ fmt(c.res.f1 ?? undefined) }}</span>
+              <span class="mcard__unit">F1</span>
+            </div>
+            <div class="mcard__bar">
+              <span class="mcard__bar-fill" :style="{ width: `${Math.round((c.res.f1 || 0) * 100)}%` }" />
+            </div>
+            <div class="mcard__meta num">
+              <span>AUC {{ fmt(c.res.auc ?? undefined) }}</span>
+              <span>耗时 {{ c.res.runtime_ms.toFixed(1) }} ms</span>
+            </div>
           </template>
-          <p v-else class="col__sub">这次没有运行</p>
-        </div>
-      </template>
-      <template v-else-if="running || !failed">
-        <div v-for="m in METHODS" :key="m.id" class="col">
-          <p class="col__name">{{ m.name }}</p>
-          <p class="col__kind">{{ m.kind }}</p>
-          <span class="skel skel--big" />
-          <span class="skel skel--small" />
-        </div>
-      </template>
-      <div v-else class="board__error">
-        <p>检测没有跑完，可能是后端暂时不可用。</p>
-        <UiButton variant="secondary" @click="run">重新运行检测</UiButton>
+          <template v-else>
+            <div class="mcard__score-row">
+              <span class="mcard__big num">{{ c.res.predicted_count }}</span>
+              <span class="mcard__unit">个可疑账号</span>
+            </div>
+            <div class="mcard__meta num">
+              <span>耗时 {{ c.res.runtime_ms.toFixed(1) }} ms</span>
+            </div>
+          </template>
+        </template>
       </div>
     </div>
 
-    <p class="result__summary">
-      <template v-if="result">{{ summary }}</template>
-      <template v-else-if="running">正在用四种算法检测全部账号…</template>
-    </p>
+    <div v-else-if="running || !failed" class="cards">
+      <div v-for="m in METHODS" :key="m.id" class="mcard tile">
+        <span class="mcard__kind">{{ m.kind }}</span>
+        <h3 class="mcard__name">{{ m.name }}</h3>
+        <span class="skel skel--big" />
+        <span class="skel skel--small" />
+      </div>
+    </div>
 
-    <div class="result__cta">
-      <UiButton variant="primary" size="lg" @click="router.push('/anomaly')">查看完整检测结果</UiButton>
+    <div v-else class="tile board__error">
+      <p>检测没有跑完，请确认后端服务在线后重试。</p>
+      <UiButton variant="secondary" @click="run">重新运行检测</UiButton>
+    </div>
+
+    <!-- Bottom signature capsule strip matching approved dark-story comp -->
+    <div class="summary-strip tile">
+      <div class="summary-strip__text num">
+        <template v-if="bestSummary">
+          <strong>四种算法同场对比 · 最佳 F1 {{ bestSummary.f1 }} · ROC-AUC {{ bestSummary.auc }}</strong>
+          <span class="summary-strip__sub">{{ bestSummary.detail }}</span>
+        </template>
+        <template v-else>
+          <strong>四种算法同场对比评估</strong>
+          <span class="summary-strip__sub">进入异常检测页可调整注入比例、查看分类型检出率与完整得分榜单</span>
+        </template>
+      </div>
+      <button type="button" class="summary-strip__link" @click="router.push('/anomaly')">
+        <span>查看完整检测结果</span>
+        <ArrowRight :size="16" :stroke-width="2" />
+      </button>
     </div>
   </div>
 </template>
 
 <style scoped>
-.board {
+.cards {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: var(--s-7) var(--s-5);
-  min-height: 300px;
+  gap: var(--s-4);
 }
-.col {
+.mcard {
+  padding: 24px 22px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: 0 var(--s-4);
-  border-left: 1px solid var(--hairline);
+  transition: transform var(--dur-2) var(--ease);
 }
-.col:first-child {
-  border-left: 0;
+.mcard--best {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    var(--shadow-tile);
 }
-.col__name {
-  font-size: var(--fs-body);
-  font-weight: 600;
-  min-height: 2.9em;
+.mcard__top {
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  text-wrap: balance;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
 }
-.col__kind {
-  margin-top: 2px;
-  font-size: var(--fs-caption);
+.mcard__kind {
+  font-size: 13px;
   color: var(--text-3);
 }
-.col__big {
-  margin-top: var(--s-5);
-  font-size: 64px;
+.mcard__crown {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.mcard__name {
+  margin-top: 6px;
+  font-size: 19px;
+  font-weight: 600;
+  min-height: 2.6em;
+}
+.mcard__score-row {
+  margin-top: 16px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.mcard__big {
+  font-size: 54px;
   line-height: 1;
   font-weight: 700;
   letter-spacing: -0.03em;
   color: var(--text);
-  transition: color var(--dur-2) var(--ease);
 }
-.col--best .col__big {
+.mcard--best .mcard__big {
   color: var(--accent);
 }
-.col__unit {
-  margin-top: 6px;
-  font-size: var(--fs-small);
+.mcard__unit {
+  font-size: 15px;
+  font-weight: 600;
   color: var(--text-2);
 }
-.col--best .col__unit {
+.mcard__bar {
+  margin-top: 16px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--bg-raised-2);
+  overflow: hidden;
+}
+.mcard__bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--text-3);
+  transition: width 700ms var(--ease);
+}
+.mcard--best .mcard__bar-fill {
+  background: var(--accent);
+}
+.mcard__meta {
+  margin-top: 14px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
+.summary-strip {
+  margin-top: var(--s-5);
+  padding: 18px 26px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.summary-strip__text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+  font-size: 16px;
+}
+.summary-strip__sub {
+  font-size: 14px;
+  color: var(--text-2);
+}
+.summary-strip__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
   color: var(--accent);
+  font-size: 15.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 999px;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
 }
-.col__sub {
-  margin-top: var(--s-4);
-  font-size: var(--fs-small);
-  color: var(--text-2);
+.summary-strip__link:hover {
+  background: var(--accent-soft);
+  transform: translateX(2px);
 }
+
 .skel {
   display: block;
   border-radius: 10px;
@@ -220,13 +321,13 @@ const fmt = (v: number | undefined) => (v == null || !Number.isFinite(v) ? '—'
   animation: skel-pulse 1.4s ease-in-out infinite;
 }
 .skel--big {
-  margin-top: var(--s-5);
-  width: 120px;
-  height: 64px;
+  margin-top: 22px;
+  width: 110px;
+  height: 54px;
 }
 .skel--small {
-  margin-top: var(--s-4);
-  width: 84px;
+  margin-top: 18px;
+  width: 100%;
   height: 16px;
 }
 @keyframes skel-pulse {
@@ -235,34 +336,22 @@ const fmt = (v: number | undefined) => (v == null || !Number.isFinite(v) ? '—'
   }
 }
 .board__error {
-  grid-column: 1 / -1;
+  padding: 36px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: var(--s-4);
+  gap: 14px;
   color: var(--text-2);
 }
-.result__summary {
-  margin: var(--s-6) auto 0;
-  max-width: 62ch;
-  min-height: 1.6em;
-  text-align: center;
-  font-size: var(--fs-body);
-  color: var(--text-2);
-}
-.result__cta {
-  margin-top: var(--s-6);
-  display: flex;
-  justify-content: center;
-}
-@media (max-width: 860px) {
-  .board {
+
+@media (max-width: 1020px) {
+  .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: var(--s-7);
   }
-  .col:nth-child(3) {
-    border-left: 0;
+}
+@media (max-width: 600px) {
+  .cards {
+    grid-template-columns: 1fr;
   }
 }
 </style>

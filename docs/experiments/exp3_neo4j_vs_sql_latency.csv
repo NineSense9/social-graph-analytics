@@ -1,0 +1,5 @@
+﻿hops,avg_reached_nodes,neo4j_cypher_ms,sqlite_join_ms,speedup_ratio
+1 跳邻居查询,13,7.11,0.02,0.00x
+2 跳邻居查询,132,7.16,0.1,0.01x
+3 跳邻居查询,784,8.57,1.67,0.19x
+4 跳邻居查询,1045,13.34,115.52,8.66x

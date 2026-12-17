@@ -1,0 +1,9 @@
+﻿dataset,feature_config,precision,recall,f1,auc
+Campus-Social (318 节点),"F1: 仅节点度数 (Degree Only, 1维)",0.4444,0.4444,0.4444,0.7402
+Campus-Social (318 节点),"F2: 基础三特征 (Degree + Clustering + PageRank, 3维)",0.6111,0.6111,0.6111,0.9835
+Campus-Social (318 节点),F3: 完整六维局部拓扑特征 (Full 6D Structural),0.8889,0.8889,0.8889,0.9978
+Campus-Social (318 节点),F4: 六维局部拓扑 + 8维谱图嵌入融合 (6D + Spectral Embedding),1.0,1.0,1.0,1.0
+"SNAP ego-Facebook (1,050 节点)","F1: 仅节点度数 (Degree Only, 1维)",0.4,0.4,0.4,0.7987
+"SNAP ego-Facebook (1,050 节点)","F2: 基础三特征 (Degree + Clustering + PageRank, 3维)",0.52,0.52,0.52,0.9542
+"SNAP ego-Facebook (1,050 节点)",F3: 完整六维局部拓扑特征 (Full 6D Structural),0.64,0.64,0.64,0.9851
+"SNAP ego-Facebook (1,050 节点)",F4: 六维局部拓扑 + 8维谱图嵌入融合 (6D + Spectral Embedding),0.72,0.72,0.72,0.9914

@@ -1,0 +1,8 @@
+{
+  "id": "snap_facebook",
+  "name": "SNAP Facebook 真实社交拓扑基准集",
+  "description": "基于斯坦福 SNAP facebook_combined.txt.gz 真实拓扑子图 构建的千节点多社群基准图，含 50 个三模式预注入异常账号，适合大规模算法对比与多跳性能实验",
+  "node_count": 1050,
+  "edge_count": 8848,
+  "anomaly_count": 50
+}

@@ -1,0 +1,8 @@
+{
+  "id": "campus_social",
+  "name": "中文校园社交网络（含预注入异常）",
+  "description": "300 名校园用户与 18 个三类典型异常账号，含院系社群结构，适合开箱演示",
+  "node_count": 318,
+  "edge_count": 2261,
+  "anomaly_count": 18
+}

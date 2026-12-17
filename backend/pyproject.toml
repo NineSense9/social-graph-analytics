@@ -1,0 +1,24 @@
+[project]
+name = "social-graph-gad-backend"
+version = "1.0.0"
+description = "面向社交网络的图数据管理与分析系统 - FastAPI 后端与图异常检测引擎"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "neo4j>=5.25.0",
+    "networkx>=3.3",
+    "scikit-learn>=1.5.0",
+    "numpy>=2.0.0",
+    "pandas>=2.2.0",
+    "scipy>=1.14.0",
+    "python-multipart>=0.0.12",
+    "pydantic-settings>=2.6.0",
+    "pytest>=8.3.0",
+    "httpx>=0.27.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

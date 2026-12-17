@@ -33,6 +33,7 @@ pnpm-debug.log*
 *.sqlite
 *.sqlite3
 neo4j_data/
+neo4j_server/
 logs/
 *.log
 

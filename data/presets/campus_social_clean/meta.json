@@ -1,0 +1,8 @@
+{
+  "id": "campus_social_clean",
+  "name": "中文校园纯净社交网络（无异常基线）",
+  "description": "300 名跨院系学生的真实感社群关系图，无预置异常，适合现场演示在线异常注入",
+  "node_count": 300,
+  "edge_count": 1691,
+  "anomaly_count": 0
+}

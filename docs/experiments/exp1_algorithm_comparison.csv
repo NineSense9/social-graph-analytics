@@ -1,0 +1,21 @@
+﻿dataset,injection_ratio,total_nodes,anomaly_nodes,method,method_label,category,precision,recall,f1,auc,spammer_recall,clique_recall,random_bot_recall,runtime_ms
+Campus-Social (默认 6% 预置),5.7%,318,18,zscore,多维统计 Z-Score,statistical,0.6667,0.6667,0.6667,0.9817,1.0,0.0,1.0,0.4
+Campus-Social (默认 6% 预置),5.7%,318,18,lof,局部离群因子 (LOF),statistical,0.9444,0.9444,0.9444,0.9998,1.0,0.8333,1.0,6.51
+Campus-Social (默认 6% 预置),5.7%,318,18,isolation_forest,孤立森林 (Isolation Forest),machine_learning,0.8889,0.8889,0.8889,0.9978,1.0,0.6667,1.0,622.76
+Campus-Social (默认 6% 预置),5.7%,318,18,embedding_if,谱图拓扑嵌入 + 孤立森林,machine_learning,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1436.15
+SNAP ego-Facebook (默认 5% 预置),4.8%,1050,50,zscore,多维统计 Z-Score,statistical,0.6,0.6,0.6,0.8907,1.0,0.0,0.8333,0.62
+SNAP ego-Facebook (默认 5% 预置),4.8%,1050,50,lof,局部离群因子 (LOF),statistical,0.64,0.64,0.64,0.9735,1.0,0.0,1.0,31.98
+SNAP ego-Facebook (默认 5% 预置),4.8%,1050,50,isolation_forest,孤立森林 (Isolation Forest),machine_learning,0.64,0.64,0.64,0.9851,1.0,0.0,1.0,732.57
+SNAP ego-Facebook (默认 5% 预置),4.8%,1050,50,embedding_if,谱图拓扑嵌入 + 孤立森林,machine_learning,0.72,0.72,0.72,0.9914,1.0,0.5,0.5833,1542.86
+SNAP-Facebook (在线受控注入 3%),3%,1030,30,zscore,多维统计 Z-Score,statistical,0.8333,0.8333,0.8333,0.9953,1.0,0.5455,1.0,0.63
+SNAP-Facebook (在线受控注入 3%),3%,1030,30,lof,局部离群因子 (LOF),statistical,0.6333,0.6333,0.6333,0.99,1.0,0.0,1.0,34.27
+SNAP-Facebook (在线受控注入 3%),3%,1030,30,isolation_forest,孤立森林 (Isolation Forest),machine_learning,0.8333,0.8333,0.8333,0.9964,1.0,0.5455,1.0,647.78
+SNAP-Facebook (在线受控注入 3%),3%,1030,30,embedding_if,谱图拓扑嵌入 + 孤立森林,machine_learning,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1600.11
+SNAP-Facebook (在线受控注入 6%),6%,1060,60,zscore,多维统计 Z-Score,statistical,0.9833,0.9833,0.9833,0.9999,1.0,0.9524,1.0,0.56
+SNAP-Facebook (在线受控注入 6%),6%,1060,60,lof,局部离群因子 (LOF),statistical,0.95,0.95,0.95,0.9994,1.0,0.8571,1.0,34.39
+SNAP-Facebook (在线受控注入 6%),6%,1060,60,isolation_forest,孤立森林 (Isolation Forest),machine_learning,1.0,1.0,1.0,1.0,1.0,1.0,1.0,702.54
+SNAP-Facebook (在线受控注入 6%),6%,1060,60,embedding_if,谱图拓扑嵌入 + 孤立森林,machine_learning,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1797.21
+SNAP-Facebook (在线受控注入 10%),10%,1100,100,zscore,多维统计 Z-Score,statistical,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.63
+SNAP-Facebook (在线受控注入 10%),10%,1100,100,lof,局部离群因子 (LOF),statistical,0.6,0.6,0.6,0.7888,0.0,1.0,1.0,27.26
+SNAP-Facebook (在线受控注入 10%),10%,1100,100,isolation_forest,孤立森林 (Isolation Forest),machine_learning,0.98,0.98,0.98,0.9993,1.0,1.0,0.92,730.3
+SNAP-Facebook (在线受控注入 10%),10%,1100,100,embedding_if,谱图拓扑嵌入 + 孤立森林,machine_learning,0.98,0.98,0.98,0.9997,1.0,1.0,0.92,1702.12

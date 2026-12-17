@@ -22,10 +22,13 @@ const exporting = ref(false)
 function onTab(v: Tab) {
   seen.value[v] = true
 }
-async function handleExport(fmt: 'users_csv' | 'edges_csv' | 'json') {
+const currentDatasetName = computed(
+  () => store.presets.value.find((p) => p.id === store.activePresetId.value)?.name ?? '当前社交网络图谱',
+)
+async function handleExport(fmt: 'pdf' | 'users_csv' | 'edges_csv') {
   exporting.value = true
   try {
-    await downloadServerGraph(fmt)
+    await downloadServerGraph(fmt, currentDatasetName.value)
   } catch {
     /* toast handled by axios interceptor */
   } finally {
@@ -56,9 +59,9 @@ const sub = computed(() => {
           </UiButton>
           <template #dropdown>
             <el-dropdown-menu>
+              <el-dropdown-item command="pdf">导出图谱分析报告（PDF）</el-dropdown-item>
               <el-dropdown-item command="users_csv">导出全量用户表（users.csv）</el-dropdown-item>
               <el-dropdown-item command="edges_csv">导出全量关系表（edges.csv）</el-dropdown-item>
-              <el-dropdown-item command="json">导出完整图谱数据（JSON）</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>

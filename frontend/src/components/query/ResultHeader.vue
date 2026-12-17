@@ -4,12 +4,12 @@
  * big sentence + latency pill + a collapsible "查看 Cypher 语句" code block.
  */
 import { computed, ref } from 'vue'
-import { Check, ChevronDown, Copy, Download } from 'lucide-vue-next'
+import { Check, ChevronDown, Copy, FileText } from 'lucide-vue-next'
 import LatencyPill from '@/components/ui/LatencyPill.vue'
 
 const props = withDefaults(
-  defineProps<{ ms: number | null | undefined; cypher: string; exportable?: boolean }>(),
-  { exportable: false },
+  defineProps<{ ms: number | null | undefined; cypher: string; exportable?: boolean; exporting?: boolean }>(),
+  { exportable: false, exporting: false },
 )
 const emit = defineEmits<{ export: [] }>()
 
@@ -83,9 +83,15 @@ async function copy() {
       </div>
       <div class="rh__meta">
         <LatencyPill :ms="ms" label="查询耗时" />
-        <button v-if="exportable" type="button" class="rh__toggle" @click="emit('export')">
-          <Download :size="14" :stroke-width="2" />
-          导出 JSON
+        <button
+          v-if="exportable"
+          type="button"
+          class="rh__toggle"
+          :disabled="exporting"
+          @click="emit('export')"
+        >
+          <FileText :size="14" :stroke-width="2" />
+          {{ exporting ? '正在生成...' : '导出 PDF' }}
         </button>
         <button
           type="button"
@@ -160,8 +166,12 @@ async function copy() {
   cursor: pointer;
   transition: background-color var(--dur-1) var(--ease);
 }
-.rh__toggle:hover {
+.rh__toggle:hover:not(:disabled) {
   background: var(--bg-hover);
+}
+.rh__toggle:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 .rh__chev {
   transition: transform var(--dur-2) var(--ease);

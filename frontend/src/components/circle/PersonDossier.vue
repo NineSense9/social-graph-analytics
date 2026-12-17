@@ -1,11 +1,12 @@
 <script setup lang="ts">
 /** Right-hand dossier: who this person is, whether they look real, and their structural check-up. */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowDown, ArrowUp, CircleCheck, Route, Users } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, CircleCheck, FileText, Route, Users } from 'lucide-vue-next'
 import type { UserDetailResponse } from '@/types/api'
 import { useWorkbenchStore } from '@/stores/workbenchStore'
 import { ANOMALY_TYPES, deptColorVar, type AnomalyTypeKey } from '@/utils/palette'
+import { exportUserDossierPdf } from '@/utils/exporters'
 import PersonAvatar from '@/components/ui/PersonAvatar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import AnomalyGlyph from '@/components/ui/AnomalyGlyph.vue'
@@ -64,9 +65,25 @@ const rows = computed(() => {
 })
 
 const outCount = computed(() => rows.value.filter((r) => r.dir).length)
+const exportingPdf = ref(false)
+const datasetName = computed(
+  () => store.presets.value.find((p) => p.id === store.activePresetId.value)?.name ?? '当前数据集',
+)
 
 function goPath() {
   if (user.value) router.push({ path: '/query', query: { mode: 'path', a: user.value.id } })
+}
+
+async function exportDossier() {
+  if (!user.value || exportingPdf.value) return
+  exportingPdf.value = true
+  try {
+    await exportUserDossierPdf(user.value.id, name.value, datasetName.value)
+  } catch {
+    /* toast handled by axios interceptor */
+  } finally {
+    exportingPdf.value = false
+  }
 }
 </script>
 
@@ -163,6 +180,9 @@ function goPath() {
       <div class="actions">
         <UiButton variant="secondary" @click="goPath"><Route :size="16" :stroke-width="1.8" />查他和别人的最短路径</UiButton>
         <UiButton variant="secondary" @click="emit('common', user.id)"><Users :size="16" :stroke-width="1.8" />看共同好友</UiButton>
+        <UiButton variant="secondary" :loading="exportingPdf" @click="exportDossier">
+          <FileText v-if="!exportingPdf" :size="16" :stroke-width="1.8" />导出体检档案 PDF
+        </UiButton>
       </div>
     </template>
   </div>

@@ -499,4 +499,112 @@ def test_export_dataset_formats(client: TestClient) -> None:
     assert len(j_body["nodes"]) == 3
     assert len(j_body["edges"]) == 2
 
+    r_pdf = client.get("/api/datasets/export", params={"format": "pdf", "dataset_name": "测试图谱"})
+    assert r_pdf.status_code == 200
+    assert "application/pdf" in r_pdf.headers["content-type"]
+    assert r_pdf.content.startswith(b"%PDF-")
+    assert len(r_pdf.content) > 2000
+
+
+def test_pdf_reports_all_modules(client: TestClient) -> None:
+    """验证异常检测报告、三类关系查询报告与个人社交圈体检档案 PDF 均能正确生成。"""
+    users_csv, edges_csv = _generate_synthetic_campus_csv(n_per_dept=12, seed=77)
+    client.post(
+        "/api/datasets/import-csv",
+        files={
+            "edges_file": ("edges.csv", io.BytesIO(edges_csv), "text/csv"),
+            "users_file": ("users.csv", io.BytesIO(users_csv), "text/csv"),
+        },
+        data={"clear_existing": "true"},
+    )
+    client.post("/api/anomaly/inject", json={"ratio": 0.12, "seed": 42})
+    det_resp = client.post(
+        "/api/anomaly/detect",
+        json={
+            "methods": ["zscore", "lof", "isolation_forest", "embedding_if"],
+            "contamination": 0.12,
+            "primary_method": "embedding_if",
+            "top_k": 25,
+            "write_back": True,
+        },
+    )
+    assert det_resp.status_code == 200
+    det_body = det_resp.json()
+
+    # 1) 异常检测 PDF 报告
+    r_anom = client.post(
+        "/api/reports/anomaly-pdf",
+        json={"dataset_name": "校园社交网络", "result": det_body},
+    )
+    assert r_anom.status_code == 200
+    assert "application/pdf" in r_anom.headers["content-type"]
+    assert r_anom.content.startswith(b"%PDF-")
+
+    # 2) 最短路径 / 好友列表 / N 跳邻居 PDF 报告
+    sp = client.get("/api/query/shortest-path", params={"user_a": "U0001", "user_b": "U0015", "max_hops": 6}).json()
+    r_path = client.post(
+        "/api/reports/query-pdf",
+        json={
+            "query_type": "path",
+            "title": "U0001 到 U0015 最短路径报告",
+            "dataset_name": "校园社交网络",
+            "query_time_ms": sp["graph"]["meta"]["query_time_ms"],
+            "cypher": "MATCH p = shortestPath((a:User)-[*..6]-(b:User)) RETURN p",
+            "data": {
+                "reachable": sp["reachable"],
+                "hop_length": sp["hop_length"],
+                "directed": False,
+                "nodes": sp["graph"]["nodes"],
+            },
+        },
+    )
+    assert r_path.status_code == 200
+    assert r_path.content.startswith(b"%PDF-")
+
+    fr = client.get("/api/query/friends", params={"user_id": "U0001", "direction": "all"}).json()
+    r_fr = client.post(
+        "/api/reports/query-pdf",
+        json={
+            "query_type": "friends",
+            "title": "U0001 的好友列表",
+            "dataset_name": "校园社交网络",
+            "query_time_ms": fr["graph"]["meta"]["query_time_ms"],
+            "cypher": "MATCH (u:User {id: $uid})-[:FOLLOWS]-(f:User) RETURN f",
+            "data": {"center_name": "计同1", "direction_label": "全部", "friends": fr["friends"]},
+        },
+    )
+    assert r_fr.status_code == 200
+    assert r_fr.content.startswith(b"%PDF-")
+
+    nh = client.get("/api/query/n-hop", params={"user_id": "U0001", "hops": 2, "limit": 20}).json()
+    r_nh = client.post(
+        "/api/reports/query-pdf",
+        json={
+            "query_type": "nhop",
+            "title": "U0001 的 2 跳扩散报告",
+            "dataset_name": "校园社交网络",
+            "query_time_ms": nh["graph"]["meta"]["query_time_ms"],
+            "cypher": "MATCH p = (u:User)-[*1..2]-(n:User) RETURN n",
+            "data": {
+                "center_name": "计同1",
+                "hops": 2,
+                "reached": sum(nh["hop_distribution"].values()),
+                "population": nh["graph"]["meta"]["total_nodes_in_db"] - 1,
+                "hop_distribution": nh["hop_distribution"],
+                "outer_people": nh["graph"]["nodes"][:10],
+            },
+        },
+    )
+    assert r_nh.status_code == 200
+    assert r_nh.content.startswith(b"%PDF-")
+
+    # 3) 个人社交圈体检档案 PDF
+    r_user = client.get("/api/reports/user-pdf/U0001", params={"dataset_name": "校园社交网络"})
+    assert r_user.status_code == 200
+    assert "application/pdf" in r_user.headers["content-type"]
+    assert r_user.content.startswith(b"%PDF-")
+
+    assert client.get("/api/reports/user-pdf/NOT_EXIST_USER").status_code == 404
+
+
 

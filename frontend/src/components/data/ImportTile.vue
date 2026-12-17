@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /** Import own CSV files, plus the quiet "clear everything" row. */
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { CheckCircle2, Download, Upload } from 'lucide-vue-next'
+import { CheckCircle2, Download, FileText, Upload } from 'lucide-vue-next'
 import { datasetApi } from '@/api'
 import type { ImportCsvResponse } from '@/types/api'
 import { useWorkbenchStore } from '@/stores/workbenchStore'
@@ -19,14 +19,18 @@ const edgesFile = ref<File | null>(null)
 const usersFile = ref<File | null>(null)
 const clearExisting = ref(true)
 const importing = ref(false)
-const exportingFmt = ref<'' | 'users_csv' | 'edges_csv' | 'json'>('')
+const exportingFmt = ref<'' | 'pdf' | 'users_csv' | 'edges_csv'>('')
 const clearing = ref(false)
 const result = ref<ImportCsvResponse | null>(null)
 
-async function handleExportGraph(format: 'users_csv' | 'edges_csv' | 'json') {
+const currentDatasetName = computed(
+  () => store.presets.value.find((p) => p.id === store.activePresetId.value)?.name ?? '当前社交网络图谱',
+)
+
+async function handleExportGraph(format: 'pdf' | 'users_csv' | 'edges_csv') {
   exportingFmt.value = format
   try {
-    await downloadServerGraph(format)
+    await downloadServerGraph(format, currentDatasetName.value)
   } catch {
     /* toast handled by axios interceptor */
   } finally {
@@ -158,10 +162,20 @@ async function clearDatabase() {
 
     <div class="import__export">
       <div>
-        <p class="import__export-title">导出当前图数据</p>
-        <p class="import__export-sub">直接从 Neo4j 导出全量用户表（含 6 维特征与异常得分）、关系表或完整 JSON 图谱。</p>
+        <p class="import__export-title">导出分析报告与原始表格</p>
+        <p class="import__export-sub">支持一键导出排版完整的图谱分析报告 PDF，或下载全量用户表与关系表（CSV，可直接用 Excel 打开）。</p>
       </div>
       <div class="import__export-btns">
+        <UiButton
+          variant="secondary"
+          size="sm"
+          :loading="exportingFmt === 'pdf'"
+          :disabled="Boolean(exportingFmt) && exportingFmt !== 'pdf'"
+          @click="handleExportGraph('pdf')"
+        >
+          <FileText v-if="exportingFmt !== 'pdf'" :size="14" :stroke-width="2" />
+          导出分析报告 PDF
+        </UiButton>
         <UiButton
           variant="secondary"
           size="sm"
@@ -181,16 +195,6 @@ async function clearDatabase() {
         >
           <Download v-if="exportingFmt !== 'edges_csv'" :size="14" :stroke-width="2" />
           导出关系 CSV
-        </UiButton>
-        <UiButton
-          variant="secondary"
-          size="sm"
-          :loading="exportingFmt === 'json'"
-          :disabled="Boolean(exportingFmt) && exportingFmt !== 'json'"
-          @click="handleExportGraph('json')"
-        >
-          <Download v-if="exportingFmt !== 'json'" :size="14" :stroke-width="2" />
-          导出全图 JSON
         </UiButton>
       </div>
     </div>

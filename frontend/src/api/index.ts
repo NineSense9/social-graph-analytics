@@ -110,9 +110,36 @@ export const datasetApi = {
   clearDatabase() {
     return http.delete<ClearDatasetResponse>('/datasets/clear').then((r) => r.data)
   },
-  exportDataset(format: 'users_csv' | 'edges_csv' | 'json') {
+  exportDataset(format: 'pdf' | 'users_csv' | 'edges_csv' | 'json', datasetName?: string) {
     return http.get<Blob>('/datasets/export', {
-      params: { format },
+      params: { format, ...(datasetName ? { dataset_name: datasetName } : {}) },
+      responseType: 'blob',
+    })
+  },
+}
+
+export const reportApi = {
+  exportAnomalyPdf(payload: { dataset_name: string; result: DetectAnomalyResponse }) {
+    return http.post<Blob>('/reports/anomaly-pdf', payload, {
+      responseType: 'blob',
+    })
+  },
+  exportQueryPdf(payload: {
+    query_type: 'path' | 'friends' | 'nhop'
+    title: string
+    subtitle?: string
+    dataset_name?: string
+    query_time_ms: number
+    cypher: string
+    data: Record<string, unknown>
+  }) {
+    return http.post<Blob>('/reports/query-pdf', payload, {
+      responseType: 'blob',
+    })
+  },
+  exportUserDossierPdf(userId: string, datasetName?: string) {
+    return http.get<Blob>(`/reports/user-pdf/${encodeURIComponent(userId)}`, {
+      params: datasetName ? { dataset_name: datasetName } : undefined,
       responseType: 'blob',
     })
   },

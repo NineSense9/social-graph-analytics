@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from neo4j.exceptions import Neo4jError, ServiceUnavailable, SessionExpired
 
 from app.config import get_settings
-from app.routers import anomaly, datasets, graph, query, system
+from app.routers import anomaly, datasets, graph, query, reports, system
 from app.storage.manager import get_store_manager
 
 
@@ -59,6 +59,7 @@ def create_app() -> FastAPI:
     application.include_router(graph.router)
     application.include_router(query.router)
     application.include_router(anomaly.router)
+    application.include_router(reports.router)
 
     @application.get("/")
     def root() -> dict[str, str]:

@@ -7,6 +7,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 from typing import Literal, Optional
+from urllib.parse import quote
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
@@ -14,6 +15,7 @@ from fastapi.responses import Response
 from app.config import get_settings
 from app.csv_utils import prepare_import_dataset
 from app.engine.features import extract_and_persist_features
+from app.engine.pdf_reports import build_graph_overview_pdf
 from app.schemas import (
     ImportCsvResponse,
     LoadPresetRequest,
@@ -168,15 +170,36 @@ def clear_dataset() -> SimpleMessageResponse:
 
 @router.get("/export")
 def export_dataset(
-    format: Literal["users_csv", "edges_csv", "json"] = Query(
-        default="users_csv",
-        description="导出格式：users_csv / edges_csv / json",
+    format: Literal["users_csv", "edges_csv", "json", "pdf"] = Query(
+        default="pdf",
+        description="导出格式：pdf / users_csv / edges_csv / json",
+    ),
+    dataset_name: str = Query(
+        default="当前社交网络图谱",
+        description="PDF 报告标题中使用的数据集名称",
     ),
 ) -> Response:
-    """导出当前图数据库中的全量用户表、关系表或完整 JSON 图谱。"""
+    """导出当前图数据库中的分析报告 PDF、全量用户表 CSV、关系表 CSV 或完整 JSON。"""
     store = get_graph_store()
     users, edges = store.export_all()
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    if format == "pdf":
+        pdf_bytes = build_graph_overview_pdf(
+            users=users,
+            edges=edges,
+            storage_mode=store.storage_mode,
+            dataset_name=dataset_name or "当前社交网络图谱",
+        )
+        ascii_name = f"social_graph_report_{stamp}.pdf"
+        utf8_name = quote(f"社交图谱分析报告_{stamp}.pdf")
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{utf8_name}',
+            },
+        )
 
     if format == "json":
         payload = {

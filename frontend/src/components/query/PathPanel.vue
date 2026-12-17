@@ -4,7 +4,7 @@ import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { ArrowLeftRight, Route } from 'lucide-vue-next'
 import { queryApi } from '@/api'
 import { useWorkbenchStore } from '@/stores/workbenchStore'
-import { exportQueryJson } from '@/utils/exporters'
+import { exportQueryReportPdf } from '@/utils/exporters'
 import Segmented from '@/components/ui/Segmented.vue'
 import UserPicker from '@/components/ui/UserPicker.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -37,6 +37,7 @@ const userA = ref('')
 const userB = ref('')
 const dirMode = ref<DirMode>('any')
 const loading = ref(false)
+const exporting = ref(false)
 const failed = ref(false)
 const swapTurns = ref(0)
 
@@ -74,6 +75,41 @@ const hops = computed(() => result.value?.res.hop_length ?? null)
 const cypher = computed(() =>
   result.value ? cypherShortestPath(result.value.a, result.value.b, result.value.directed) : '',
 )
+
+const datasetName = computed(
+  () => store.presets.value.find((p) => p.id === store.activePresetId.value)?.name ?? '当前数据集',
+)
+
+async function exportPdf() {
+  const r = result.value
+  if (!r || exporting.value) return
+  exporting.value = true
+  try {
+    const title = r.res.reachable
+      ? `${nameA.value} 到 ${nameB.value} 最短路径报告`
+      : `${nameA.value} 与 ${nameB.value} 路径不可达报告`
+    await exportQueryReportPdf({
+      query_type: 'path',
+      title,
+      subtitle: r.res.reachable
+        ? `共 ${r.res.hop_length ?? 0} 跳，途经 ${Math.max(0, pathNodes.value.length - 2)} 位中间人（${r.directed ? '按关注方向' : '不看关注方向'}）`
+        : `在 ${MAX_PATH_HOPS} 步以内未检索到连通路径`,
+      dataset_name: datasetName.value,
+      query_time_ms: r.res.graph.meta.query_time_ms,
+      cypher: cypher.value,
+      data: {
+        reachable: r.res.reachable,
+        hop_length: r.res.hop_length,
+        directed: r.directed,
+        nodes: pathNodes.value,
+      },
+    })
+  } catch {
+    /* toast handled by axios interceptor */
+  } finally {
+    exporting.value = false
+  }
+}
 
 async function run() {
   if (!canRun.value) return
@@ -213,7 +249,8 @@ watch(
             :ms="result.res.graph.meta.query_time_ms"
             :cypher="cypher"
             exportable
-            @export="exportQueryJson(`shortest_path_${result.a}_${result.b}`, result.res)"
+            :exporting="exporting"
+            @export="exportPdf"
           >
             <template v-if="hops === 1">{{ nameA }} 和 {{ nameB }} 直接相连。</template>
             <template v-else>
@@ -233,7 +270,8 @@ watch(
             :ms="result.res.graph.meta.query_time_ms"
             :cypher="cypher"
             exportable
-            @export="exportQueryJson(`shortest_path_${result.a}_${result.b}`, result.res)"
+            :exporting="exporting"
+            @export="exportPdf"
           >
             {{ nameA }} 和 {{ nameB }} 之间没有找到路径。
           </ResultHeader>

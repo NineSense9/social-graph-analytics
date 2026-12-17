@@ -7,12 +7,12 @@
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowRight, Download, Trophy } from 'lucide-vue-next'
+import { ArrowRight, FileText, Trophy } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
 import { anomalyApi } from '@/api'
 import { useWorkbenchStore } from '@/stores/workbenchStore'
 import { ANOMALY_TYPES, type AnomalyTypeKey } from '@/utils/palette'
-import { downloadTextFile } from '@/utils/formatters'
+import { exportAnomalyReportPdf } from '@/utils/exporters'
 import type { DetectAnomalyResponse, DetectionMethodId, MethodEvalResult } from '@/types/api'
 import { useInView } from './useInView'
 
@@ -134,14 +134,22 @@ watch(
 )
 onBeforeUnmount(() => cancelAnimationFrame(animRaf))
 
-function exportSummaryJson() {
+const exportingPdf = ref(false)
+const datasetName = computed(
+  () => store.presets.value.find((p) => p.id === store.activePresetId.value)?.name ?? '当前数据集',
+)
+
+async function exportSummaryPdf() {
   const r = result.value
-  if (!r) return
-  downloadTextFile(
-    `anomaly-eval-${new Date().toISOString().slice(0, 10)}.json`,
-    JSON.stringify(r, null, 2),
-    'application/json;charset=utf-8;',
-  )
+  if (!r || exportingPdf.value) return
+  exportingPdf.value = true
+  try {
+    await exportAnomalyReportPdf(r, datasetName.value)
+  } catch {
+    /* toast handled by axios interceptor */
+  } finally {
+    exportingPdf.value = false
+  }
 }
 </script>
 
@@ -275,9 +283,9 @@ function exportSummaryJson() {
             <span>进入异常检测工作台</span>
             <ArrowRight :size="16" :stroke-width="2" />
           </UiButton>
-          <UiButton variant="secondary" @click="exportSummaryJson">
-            <Download :size="15" :stroke-width="2" />
-            <span>导出评估 JSON</span>
+          <UiButton variant="secondary" :loading="exportingPdf" @click="exportSummaryPdf">
+            <FileText v-if="!exportingPdf" :size="15" :stroke-width="2" />
+            <span>导出检测报告 PDF</span>
           </UiButton>
         </div>
       </div>

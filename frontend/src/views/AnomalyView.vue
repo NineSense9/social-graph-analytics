@@ -6,8 +6,8 @@ import { anomalyApi } from '@/api'
 import { useWorkbenchStore } from '@/stores/workbenchStore'
 import {
   exportAnomalyRankingsCsv,
-  exportAnomalyReportJson,
   exportAnomalyReportMarkdown,
+  exportAnomalyReportPdf,
 } from '@/utils/exporters'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -31,6 +31,7 @@ const { stats, presets, activePresetId, lastDetectResult, graphVersion, isLoadin
 const { contamination, contaminationTouched, primaryMethod, resultVersion } = anomalySession
 
 const running = ref(false)
+const exporting = ref(false)
 const bootTimedOut = ref(false)
 let autoRunConsumed = false
 let bootTimer: ReturnType<typeof setTimeout> | null = null
@@ -119,12 +120,25 @@ function retryBoot() {
   bootTimer = setTimeout(() => (bootTimedOut.value = true), 6000)
 }
 
-function handleExport(cmd: 'csv' | 'json' | 'md') {
+async function handleExport(cmd: 'pdf' | 'csv' | 'md') {
   const r = result.value
-  if (!r) return
-  if (cmd === 'csv') exportAnomalyRankingsCsv(r)
-  else if (cmd === 'json') exportAnomalyReportJson(r, datasetName.value)
-  else exportAnomalyReportMarkdown(r, datasetName.value)
+  if (!r || exporting.value) return
+  if (cmd === 'csv') {
+    exportAnomalyRankingsCsv(r)
+    return
+  }
+  if (cmd === 'md') {
+    exportAnomalyReportMarkdown(r, datasetName.value)
+    return
+  }
+  exporting.value = true
+  try {
+    await exportAnomalyReportPdf(r, datasetName.value)
+  } catch {
+    /* toast handled by axios interceptor */
+  } finally {
+    exporting.value = false
+  }
 }
 
 // Demo-friendly: if nothing has been detected yet and the graph has data, run once.
@@ -200,16 +214,16 @@ onBeforeUnmount(() => {
               </UiButton>
             </div>
             <el-dropdown trigger="click" @command="handleExport">
-              <UiButton variant="secondary" size="md">
-                <Download :size="15" :stroke-width="2" />
+              <UiButton variant="secondary" size="md" :loading="exporting">
+                <Download v-if="!exporting" :size="15" :stroke-width="2" />
                 <span>导出检测报告</span>
                 <ChevronDown :size="14" :stroke-width="2" />
               </UiButton>
               <template #dropdown>
                 <el-dropdown-menu>
+                  <el-dropdown-item command="pdf">导出完整分析报告（PDF）</el-dropdown-item>
                   <el-dropdown-item command="csv">导出异常得分排行（CSV / Excel）</el-dropdown-item>
-                  <el-dropdown-item command="json">导出完整评估数据（JSON）</el-dropdown-item>
-                  <el-dropdown-item command="md">导出论文实验摘要报告（Markdown）</el-dropdown-item>
+                  <el-dropdown-item command="md">导出论文实验摘要（Markdown）</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
             </el-dropdown>

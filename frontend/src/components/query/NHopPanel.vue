@@ -4,7 +4,7 @@ import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { Waypoints } from 'lucide-vue-next'
 import { queryApi } from '@/api'
 import { useWorkbenchStore } from '@/stores/workbenchStore'
-import { exportQueryJson } from '@/utils/exporters'
+import { exportQueryReportPdf } from '@/utils/exporters'
 import Segmented from '@/components/ui/Segmented.vue'
 import UserPicker from '@/components/ui/UserPicker.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -38,6 +38,7 @@ const PREVIEW = 24
 const user = ref('')
 const hops = ref(2)
 const loading = ref(false)
+const exporting = ref(false)
 const failed = ref(false)
 
 interface NHopResult {
@@ -83,6 +84,38 @@ const outerPeople = computed<GraphNode[]>(() =>
 )
 
 const cypher = computed(() => (result.value ? cypherNHop(result.value.uid, result.value.hops) : ''))
+
+const datasetName = computed(
+  () => store.presets.value.find((p) => p.id === store.activePresetId.value)?.name ?? '当前数据集',
+)
+
+async function exportPdf() {
+  const r = result.value
+  if (!r || exporting.value) return
+  exporting.value = true
+  try {
+    await exportQueryReportPdf({
+      query_type: 'nhop',
+      title: `${centerName.value} 的 ${r.hops} 跳邻居扩散报告`,
+      subtitle: `${r.hops} 步之内累计触达 ${reached.value} 人，覆盖全网 ${reachPctText.value}% 的社交成员`,
+      dataset_name: datasetName.value,
+      query_time_ms: r.res.graph.meta.query_time_ms,
+      cypher: cypher.value,
+      data: {
+        center_name: centerName.value,
+        hops: r.hops,
+        reached: reached.value,
+        population: population.value,
+        hop_distribution: r.res.hop_distribution,
+        outer_people: outerPeople.value,
+      },
+    })
+  } catch {
+    /* toast handled by axios interceptor */
+  } finally {
+    exporting.value = false
+  }
+}
 
 async function run() {
   if (!user.value) return
@@ -169,7 +202,8 @@ watch(
           :ms="result.res.graph.meta.query_time_ms"
           :cypher="cypher"
           exportable
-          @export="exportQueryJson(`nhop_${result.uid}_${result.hops}hop`, result.res)"
+          :exporting="exporting"
+          @export="exportPdf"
         >
           <template v-if="reached">
             <span class="num">{{ result.hops }}</span> 步之内，{{ centerName }} 就能触达全网

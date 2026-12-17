@@ -4,7 +4,7 @@ import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { Users } from 'lucide-vue-next'
 import { queryApi } from '@/api'
 import { useWorkbenchStore } from '@/stores/workbenchStore'
-import { exportQueryJson } from '@/utils/exporters'
+import { exportQueryReportPdf } from '@/utils/exporters'
 import Segmented from '@/components/ui/Segmented.vue'
 import UserPicker from '@/components/ui/UserPicker.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -30,6 +30,7 @@ const DIR_OPTIONS: Array<{ label: string; value: FriendDirection }> = [
 const user = ref('')
 const direction = ref<FriendDirection>('all')
 const loading = ref(false)
+const exporting = ref(false)
 const failed = ref(false)
 
 interface FriendsResult {
@@ -73,6 +74,39 @@ const groups = computed(() => {
 const DIR_HINT: Record<string, string> = { outgoing: '他关注的', incoming: '关注他的', mutual: '互相关注' }
 
 const cypher = computed(() => (result.value ? cypherFriends(result.value.uid, result.value.direction) : ''))
+
+const datasetName = computed(
+  () => store.presets.value.find((p) => p.id === store.activePresetId.value)?.name ?? '当前数据集',
+)
+
+async function exportPdf() {
+  const r = result.value
+  if (!r || exporting.value) return
+  exporting.value = true
+  try {
+    const dirLabel = DIR_OPTIONS.find((d) => d.value === r.direction)?.label ?? '全部'
+    await exportQueryReportPdf({
+      query_type: 'friends',
+      title: `${centerName.value} 的直接好友关系报告`,
+      subtitle: `筛选条件：${dirLabel} · 共命中 ${friends.value.length} 位好友（互关 ${mutualCount.value} 人，覆盖 ${groups.value.length} 个院系）`,
+      dataset_name: datasetName.value,
+      query_time_ms: r.res.graph.meta.query_time_ms,
+      cypher: cypher.value,
+      data: {
+        center_name: centerName.value,
+        direction_label: dirLabel,
+        friends: friends.value.map((f) => ({
+          ...f,
+          is_anomaly: anomalyIds.value.has(f.id),
+        })),
+      },
+    })
+  } catch {
+    /* toast handled by axios interceptor */
+  } finally {
+    exporting.value = false
+  }
+}
 
 async function run() {
   if (!user.value) return
@@ -159,7 +193,8 @@ watch(
           :ms="result.res.graph.meta.query_time_ms"
           :cypher="cypher"
           exportable
-          @export="exportQueryJson(`friends_${result.uid}`, result.res)"
+          :exporting="exporting"
+          @export="exportPdf"
         >
           <template v-if="result.direction === 'all'">
             {{ centerName }} 有 <span class="num">{{ friends.length }}</span> 位好友，其中

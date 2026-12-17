@@ -1,8 +1,8 @@
 /**
- * Unified export helpers for CSV (UTF-8 BOM for Excel), JSON, and thesis-ready Markdown reports.
+ * Unified export helpers for readable PDF reports, Excel-ready CSV (UTF-8 BOM), and Markdown summaries.
  */
 import { ElMessage } from 'element-plus'
-import { datasetApi } from '@/api'
+import { datasetApi, reportApi } from '@/api'
 import { downloadTextFile } from '@/utils/formatters'
 import { ANOMALY_TYPES, type AnomalyTypeKey } from '@/utils/palette'
 import { FEATURE_META, METHOD_BY_ID } from '@/components/anomaly/anomalyMeta'
@@ -23,19 +23,21 @@ function dateStamp(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
-/** Trigger browser download of a server-exported full graph file (users CSV / edges CSV / JSON). */
-export async function downloadServerGraph(format: 'users_csv' | 'edges_csv' | 'json'): Promise<void> {
-  const resp = await datasetApi.exportDataset(format)
-  const blob = resp.data
-  const cd = String(resp.headers['content-disposition'] || '')
-  const match = cd.match(/filename="?([^"]+)"?/)
-  const fallback =
-    format === 'users_csv'
-      ? `social_graph_users_${dateStamp()}.csv`
-      : format === 'edges_csv'
-        ? `social_graph_edges_${dateStamp()}.csv`
-        : `social_graph_full_${dateStamp()}.json`
-  const filename = match?.[1] || fallback
+function extractFilename(headers: Record<string, unknown>, fallback: string): string {
+  const cd = String(headers['content-disposition'] || '')
+  const utf8Match = cd.match(/filename\*=UTF-8''([^;]+)/i)
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim())
+    } catch {
+      /* fall through */
+    }
+  }
+  const asciiMatch = cd.match(/filename="?([^";]+)"?/i)
+  return asciiMatch?.[1] || fallback
+}
+
+function triggerBlobDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -45,6 +47,75 @@ export async function downloadServerGraph(format: 'users_csv' | 'edges_csv' | 'j
   document.body.removeChild(link)
   URL.revokeObjectURL(url)
   ElMessage.success(`已导出 ${filename}`)
+}
+
+/** Trigger browser download of a server-exported graph PDF report or CSV table. */
+export async function downloadServerGraph(
+  format: 'pdf' | 'users_csv' | 'edges_csv',
+  datasetName?: string,
+): Promise<void> {
+  const resp = await datasetApi.exportDataset(format, datasetName)
+  const fallback =
+    format === 'pdf'
+      ? `社交图谱分析报告_${dateStamp()}.pdf`
+      : format === 'users_csv'
+        ? `social_graph_users_${dateStamp()}.csv`
+        : `social_graph_edges_${dateStamp()}.csv`
+  const filename = extractFilename(resp.headers as Record<string, unknown>, fallback)
+  triggerBlobDownload(resp.data, filename)
+}
+
+/** Export the full anomaly evaluation report (metrics, vector charts, Top-25 ranking) as PDF. */
+export async function exportAnomalyReportPdf(
+  result: DetectAnomalyResponse,
+  datasetName: string,
+): Promise<void> {
+  const resp = await reportApi.exportAnomalyPdf({
+    dataset_name: datasetName || '当前数据集',
+    result,
+  })
+  const filename = extractFilename(
+    resp.headers as Record<string, unknown>,
+    `社交网络异常检测报告_${dateStamp()}.pdf`,
+  )
+  triggerBlobDownload(resp.data, filename)
+}
+
+/** Export relationship query results (shortest path / friends / N-hop) as a formatted PDF report. */
+export async function exportQueryReportPdf(payload: {
+  query_type: 'path' | 'friends' | 'nhop'
+  title: string
+  subtitle?: string
+  dataset_name?: string
+  query_time_ms: number
+  cypher: string
+  data: Record<string, unknown>
+}): Promise<void> {
+  const resp = await reportApi.exportQueryPdf(payload)
+  const fallbackMap = {
+    path: `最短路径查询报告_${dateStamp()}.pdf`,
+    friends: `好友关系查询报告_${dateStamp()}.pdf`,
+    nhop: `多跳邻居扩散报告_${dateStamp()}.pdf`,
+  }
+  const filename = extractFilename(
+    resp.headers as Record<string, unknown>,
+    fallbackMap[payload.query_type],
+  )
+  triggerBlobDownload(resp.data, filename)
+}
+
+/** Export an individual user's social circle & 6D structural checkup dossier as PDF. */
+export async function exportUserDossierPdf(
+  userId: string,
+  nickname: string,
+  datasetName?: string,
+): Promise<void> {
+  const resp = await reportApi.exportUserDossierPdf(userId, datasetName)
+  const filename = extractFilename(
+    resp.headers as Record<string, unknown>,
+    `个人社交圈体检报告_${nickname || userId}_${dateStamp()}.pdf`,
+  )
+  triggerBlobDownload(resp.data, filename)
 }
 
 export function exportAnomalyRankingsCsv(result: DetectAnomalyResponse): void {
@@ -95,17 +166,6 @@ export function exportAnomalyRankingsCsv(result: DetectAnomalyResponse): void {
   ElMessage.success(`已导出 ${filename}`)
 }
 
-export function exportAnomalyReportJson(result: DetectAnomalyResponse, datasetName: string): void {
-  const filename = `anomaly_report_${dateStamp()}.json`
-  const payload = {
-    dataset: datasetName,
-    exported_at: new Date().toISOString(),
-    ...result,
-  }
-  downloadTextFile(filename, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8;')
-  ElMessage.success(`已导出 ${filename}`)
-}
-
 export function exportAnomalyReportMarkdown(result: DetectAnomalyResponse, datasetName: string): void {
   const lines: string[] = []
   lines.push(`# 社交网络异常检测评估报告`)
@@ -123,7 +183,7 @@ export function exportAnomalyReportMarkdown(result: DetectAnomalyResponse, datas
   for (const m of result.method_results) {
     const meta = METHOD_BY_ID[m.method]
     lines.push(
-      `| ${meta?.name ?? m.method} | ${meta?.categoryLabel ?? m.category} | ${m.precision.toFixed(4)} | ${m.recall.toFixed(4)} | ${m.f1.toFixed(4)} | ${m.auc.toFixed(4)} | ${m.tp} | ${m.fp} | ${m.fn} | ${m.runtime_ms.toFixed(1)} |`,
+      `| ${meta?.name ?? m.method} | ${meta?.categoryLabel ?? m.category} | ${(m.precision ?? 0).toFixed(4)} | ${(m.recall ?? 0).toFixed(4)} | ${(m.f1 ?? 0).toFixed(4)} | ${(m.auc ?? 0).toFixed(4)} | ${m.tp ?? 0} | ${m.fp ?? 0} | ${m.fn ?? 0} | ${m.runtime_ms.toFixed(1)} |`,
     )
   }
 
@@ -135,7 +195,7 @@ export function exportAnomalyReportMarkdown(result: DetectAnomalyResponse, datas
     lines.push('| --- | ---: | ---: | ---: |')
     for (const m of result.method_results) {
       const meta = METHOD_BY_ID[m.method]
-      const p = (v: number | undefined) => (v == null ? '—' : `${Math.round(v * 100)}%`)
+      const p = (v: number | null | undefined) => (v == null ? '—' : `${Math.round(v * 100)}%`)
       lines.push(
         `| ${meta?.name ?? m.method} | ${p(m.per_type_recall?.spammer)} | ${p(m.per_type_recall?.clique)} | ${p(m.per_type_recall?.random_bot)} |`,
       )
@@ -171,11 +231,5 @@ export function exportAnomalyReportMarkdown(result: DetectAnomalyResponse, datas
 
   const filename = `anomaly_thesis_report_${dateStamp()}.md`
   downloadTextFile(filename, lines.join('\n'), 'text/markdown;charset=utf-8;')
-  ElMessage.success(`已导出 ${filename}`)
-}
-
-export function exportQueryJson(prefix: string, payload: unknown): void {
-  const filename = `${prefix}_${dateStamp()}.json`
-  downloadTextFile(filename, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8;')
   ElMessage.success(`已导出 ${filename}`)
 }

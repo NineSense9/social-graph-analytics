@@ -1,10 +1,13 @@
 <script setup lang="ts">
 /**
- * Ego view: the person in the middle, direct friends on ring 1, friends of
- * friends on ring 2, sectors by department. Clicking a dot recenters with a
- * ~520ms position transition — the page's one authored moment.
+ * Precision Orbital Social Radar (upgraded EgoRings):
+ * - 3D glass-orb shading on every node + luminous center medallion with breathing sonar waves
+ * - Interactive department sector arcs (hover to preview, click to lock department filter)
+ * - Floating relation filter capsule (全部关系 · 仅互关 · 关联异常)
+ * - Animated energy-flow highlight paths on hover/filter + smooth ~520ms recenter transition
  */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { X } from 'lucide-vue-next'
 import type { NHopQueryResponse } from '@/types/api'
 import { ANOMALY_TYPES, deptColorVar, type AnomalyTypeKey } from '@/utils/palette'
 import PersonAvatar from '@/components/ui/PersonAvatar.vue'
@@ -16,6 +19,11 @@ const props = defineProps<{
   loading: boolean
 }>()
 const emit = defineEmits<{ recenter: [id: string] }>()
+
+type FilterMode = 'all' | 'mutual' | 'anomaly'
+const filterMode = ref<FilterMode>('all')
+const lockedDept = ref<string | null>(null)
+const hoveredDept = ref<string | null>(null)
 
 const wrap = ref<HTMLDivElement | null>(null)
 const size = ref({ w: 0, h: 0 })
@@ -88,6 +96,9 @@ watch(layout, (l) => {
   if (g !== lastGraph) {
     const first = lastGraph === null || shown.value.length === 0
     lastGraph = g
+    lockedDept.value = null
+    hoveredDept.value = null
+    filterMode.value = 'all'
     animateTo(l.targets, first ? 240 : 520)
   } else {
     animateTo(l.targets, 0)
@@ -110,13 +121,16 @@ const ring1Shown = computed(() => shown.value.filter((s) => s.hop === 1 && !s.ex
 const ring2Shown = computed(() => shown.value.filter((s) => s.hop === 2 && !s.exiting))
 const exitingShown = computed(() => shown.value.filter((s) => s.exiting))
 
+const anomalyInCircle = computed(() => shown.value.filter((s) => !s.exiting && s.hop > 0 && s.anomaly).length)
+const mutualInCircle = computed(() => ring1Shown.value.filter((s) => s.rel === 'mutual').length)
+
 const f = (n: number) => n.toFixed(1)
 function curve(ax: number, ay: number, bx: number, by: number): string {
   const { cx, cy } = layout.value
   const mx = (ax + bx) / 2
   const my = (ay + by) / 2
-  const qx = cx + (mx - cx) * 0.82
-  const qy = cy + (my - cy) * 0.82
+  const qx = cx + (mx - cx) * 0.8
+  const qy = cy + (my - cy) * 0.8
   return `M${f(ax)},${f(ay)}Q${f(qx)},${f(qy)} ${f(bx)},${f(by)}`
 }
 
@@ -141,7 +155,7 @@ const basePaths = computed(() => {
   return { mutual, oneway, outer }
 })
 
-// ---------------------------------------------------------------- hover
+// ---------------------------------------------------------------- hover & interactive filters
 const hovered = ref<string | null>(null)
 watch(
   () => props.data,
@@ -150,41 +164,121 @@ watch(
   },
 )
 
+const activeDept = computed(() => hoveredDept.value || lockedDept.value)
+
 const highlight = computed(() => {
-  const id = hovered.value
   const c = centerShown.value
-  if (!id || !c) return null
+  if (!c) return null
   const p = pos.value
-  const n = p.get(id)
-  if (!n || n.hop === 0) return null
   const L = layout.value
-  const nodes = new Set<string>([id, c.id])
-  let solid = ''
-  let dashed = ''
-  let soft = ''
-  const spoke = (m: Shown) => {
-    const seg = `M${f(c.x)},${f(c.y)}L${f(m.x)},${f(m.y)}`
-    if (m.rel === 'mutual') solid += seg
-    else dashed += seg
-  }
-  if (n.hop === 1) {
-    spoke(n)
-    for (const b of L.r1to2.get(id) ?? []) {
-      const nb = p.get(b)
-      if (!nb) continue
-      nodes.add(b)
-      soft += curve(n.x, n.y, nb.x, nb.y)
+
+  // Priority 1: Node hover
+  const id = hovered.value
+  if (id) {
+    const n = p.get(id)
+    if (!n || n.hop === 0) return null
+    const nodes = new Set<string>([id, c.id])
+    let solid = ''
+    let dashed = ''
+    let soft = ''
+    const spoke = (m: Shown) => {
+      const seg = `M${f(c.x)},${f(c.y)}L${f(m.x)},${f(m.y)}`
+      if (m.rel === 'mutual') solid += seg
+      else dashed += seg
     }
-  } else {
-    for (const a of L.r2to1.get(id) ?? []) {
-      const na = p.get(a)
-      if (!na) continue
-      nodes.add(a)
-      solid += curve(na.x, na.y, n.x, n.y)
-      spoke(na)
+    if (n.hop === 1) {
+      spoke(n)
+      for (const b of L.r1to2.get(id) ?? []) {
+        const nb = p.get(b)
+        if (!nb) continue
+        nodes.add(b)
+        soft += curve(n.x, n.y, nb.x, nb.y)
+      }
+    } else {
+      for (const a of L.r2to1.get(id) ?? []) {
+        const na = p.get(a)
+        if (!na) continue
+        nodes.add(a)
+        solid += curve(na.x, na.y, n.x, n.y)
+        spoke(na)
+      }
     }
+    return { nodes, solid, dashed, soft, color: n.anomaly ? 'var(--danger)' : deptColorVar(n.node.department) }
   }
-  return { nodes, solid, dashed, soft, color: n.anomaly ? 'var(--danger)' : deptColorVar(n.node.department) }
+
+  // Priority 2: Department sector hover or lock
+  if (activeDept.value) {
+    const dept = activeDept.value
+    const nodes = new Set<string>([c.id])
+    let solid = ''
+    let dashed = ''
+    let soft = ''
+    for (const n of ring1Shown.value) {
+      if ((n.node.department || '未分组') === dept) {
+        nodes.add(n.id)
+        const seg = `M${f(c.x)},${f(c.y)}L${f(n.x)},${f(n.y)}`
+        if (n.rel === 'mutual') solid += seg
+        else dashed += seg
+      }
+    }
+    for (const n of ring2Shown.value) {
+      if ((n.node.department || '未分组') === dept) {
+        nodes.add(n.id)
+        for (const a of L.r2to1.get(n.id) ?? []) {
+          const na = p.get(a)
+          if (!na) continue
+          nodes.add(a)
+          soft += curve(na.x, na.y, n.x, n.y)
+        }
+      }
+    }
+    return { nodes, solid, dashed, soft, color: deptColorVar(dept) }
+  }
+
+  // Priority 3: Filter mode ('mutual' | 'anomaly')
+  if (filterMode.value === 'mutual') {
+    const nodes = new Set<string>([c.id])
+    let solid = ''
+    for (const n of ring1Shown.value) {
+      if (n.rel === 'mutual') {
+        nodes.add(n.id)
+        solid += `M${f(c.x)},${f(c.y)}L${f(n.x)},${f(n.y)}`
+      }
+    }
+    return { nodes, solid, dashed: '', soft: '', color: 'var(--accent)' }
+  }
+
+  if (filterMode.value === 'anomaly') {
+    const nodes = new Set<string>([c.id])
+    let solid = ''
+    let dashed = ''
+    let soft = ''
+    for (const n of ring1Shown.value) {
+      if (n.anomaly) {
+        nodes.add(n.id)
+        const seg = `M${f(c.x)},${f(c.y)}L${f(n.x)},${f(n.y)}`
+        if (n.rel === 'mutual') solid += seg
+        else dashed += seg
+      }
+    }
+    for (const n of ring2Shown.value) {
+      if (n.anomaly) {
+        nodes.add(n.id)
+        for (const a of L.r2to1.get(n.id) ?? []) {
+          const na = p.get(a)
+          if (!na) continue
+          nodes.add(a)
+          soft += curve(na.x, na.y, n.x, n.y)
+          const seg = `M${f(c.x)},${f(c.y)}L${f(na.x)},${f(na.y)}`
+          if (na.rel === 'mutual') solid += seg
+          else dashed += seg
+        }
+      }
+    }
+    return { nodes, solid, dashed, soft, color: 'var(--danger)' }
+  }
+
+  return null
 })
 
 const tip = computed(() => {
@@ -222,6 +316,9 @@ function pick(s: Shown) {
   hovered.value = null
   emit('recenter', s.id)
 }
+function toggleDept(dept: string) {
+  lockedDept.value = lockedDept.value === dept ? null : dept
+}
 
 const nameLabel = (s: Shown) => s.node.nickname || s.id
 const centerLabelOpacity = (s: Shown) => Math.max(0, Math.min(1, (s.r - 12) / 18)) * s.o
@@ -241,6 +338,53 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
 <template>
   <div class="ego">
     <div ref="wrap" class="ego__stage" :class="{ 'is-hovering': !!highlight }">
+      <!-- Floating Top-Left Interactive Filter Bar -->
+      <div v-if="ready && layout.center" class="ego__toolbar">
+        <div class="ego__pills" role="toolbar" aria-label="社交圈筛选">
+          <button
+            type="button"
+            class="ego-pill"
+            :class="{ 'is-active': filterMode === 'all' && !lockedDept }"
+            @click="filterMode = 'all'; lockedDept = null"
+          >
+            全部关系
+          </button>
+          <button
+            type="button"
+            class="ego-pill"
+            :class="{ 'is-active': filterMode === 'mutual' }"
+            @click="lockedDept = null; filterMode = filterMode === 'mutual' ? 'all' : 'mutual'"
+          >
+            仅互关 <span class="num ego-pill__n">{{ mutualInCircle }}</span>
+          </button>
+          <button
+            v-if="anomalyInCircle > 0"
+            type="button"
+            class="ego-pill ego-pill--danger"
+            :class="{ 'is-active': filterMode === 'anomaly' }"
+            @click="lockedDept = null; filterMode = filterMode === 'anomaly' ? 'all' : 'anomaly'"
+          >
+            <span class="ego-pill__dot" aria-hidden="true" />
+            关联异常 <span class="num ego-pill__n">{{ anomalyInCircle }}</span>
+          </button>
+        </div>
+
+        <button
+          v-if="lockedDept"
+          type="button"
+          class="ego-dept-chip"
+          @click="lockedDept = null"
+        >
+          <span class="dot" :style="{ background: deptColorVar(lockedDept) }" />
+          <span>{{ lockedDept }}</span>
+          <X :size="13" :stroke-width="2.2" />
+        </button>
+      </div>
+
+      <span v-if="ready && layout.center && !loading" class="ego__ring-note" aria-hidden="true">
+        内圈 1 跳好友 · 外圈 2 跳扩展
+      </span>
+
       <!-- Skeleton while the first result loads -->
       <div v-if="!ready && loading" class="ego__skeleton" aria-hidden="true">
         <span class="sk-ring sk-ring--2" />
@@ -259,25 +403,59 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
       >
         <defs>
           <radialGradient id="ego-halo">
-            <stop offset="0%" class="halo-stop" :style="{ stopColor: dotFill(layout.targets[0]) }" stop-opacity="0.28" />
+            <stop offset="0%" class="halo-stop" :style="{ stopColor: dotFill(layout.targets[0]) }" stop-opacity="0.32" />
+            <stop offset="55%" class="halo-stop" :style="{ stopColor: dotFill(layout.targets[0]) }" stop-opacity="0.08" />
             <stop offset="100%" class="halo-stop" :style="{ stopColor: dotFill(layout.targets[0]) }" stop-opacity="0" />
           </radialGradient>
+
+          <!-- 3D Glass Sphere specular sheen overlaid onto every colored node -->
+          <radialGradient id="ego-orb-sheen" cx="32%" cy="28%" r="72%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.68" />
+            <stop offset="38%" stop-color="#ffffff" stop-opacity="0.12" />
+            <stop offset="72%" stop-color="#000000" stop-opacity="0" />
+            <stop offset="100%" stop-color="#000000" stop-opacity="0.34" />
+          </radialGradient>
+
+          <filter id="ego-soft-glow" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="2.6" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
         </defs>
 
-        <circle class="halo" :cx="layout.cx" :cy="layout.cy" :r="layout.r1 * 1.08" fill="url(#ego-halo)" />
+        <!-- Ambient breathing center aura + precision guides -->
+        <circle class="halo" :cx="layout.cx" :cy="layout.cy" :r="layout.r1 * 1.16" fill="url(#ego-halo)" />
         <circle class="guide" :cx="layout.cx" :cy="layout.cy" :r="layout.r1" />
         <circle class="guide" :cx="layout.cx" :cy="layout.cy" :r="layout.r2" />
         <circle
           class="guide-orbit"
           :cx="layout.cx"
           :cy="layout.cy"
-          :r="layout.r2 + 11"
+          :r="layout.r2 + 12"
           :style="{ transformOrigin: `${layout.cx}px ${layout.cy}px` }"
         />
 
-        <!-- Department sectors on the outer edge -->
+        <!-- Interactive Department sectors on the outer edge -->
         <g class="sectors">
-          <g v-for="s in layout.sectors" :key="s.dept">
+          <g
+            v-for="s in layout.sectors"
+            :key="s.dept"
+            class="sector"
+            :class="{
+              'is-active': activeDept === s.dept,
+              'is-dim': activeDept != null && activeDept !== s.dept,
+            }"
+            tabindex="0"
+            role="button"
+            :aria-label="`筛选 ${s.dept}（${s.count} 人）`"
+            @mouseenter="hoveredDept = s.dept"
+            @mouseleave="hoveredDept = null"
+            @click="toggleDept(s.dept)"
+            @keydown.enter.prevent="toggleDept(s.dept)"
+          >
+            <path class="sector-hit" :d="s.arc" />
             <path class="sector-arc" :d="s.arc" :style="{ stroke: deptColorVar(s.dept) }" />
             <text
               v-if="s.label.show"
@@ -297,9 +475,11 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
         <path class="link-spoke" :d="basePaths.mutual" />
         <path class="link-spoke link-spoke--oneway" :d="basePaths.oneway" />
 
-        <g v-if="highlight" class="hl" :style="{ stroke: highlight.color }">
+        <!-- Illuminated active relation energy flow -->
+        <g v-if="highlight" class="hl" :style="{ stroke: highlight.color }" filter="url(#ego-soft-glow)">
           <path class="hl-soft" :d="highlight.soft" />
           <path class="hl-solid" :d="highlight.solid" />
+          <path class="hl-solid hl-flow" :d="highlight.solid" />
           <path class="hl-solid hl-dashed" :d="highlight.dashed" />
         </g>
 
@@ -328,9 +508,11 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
           @click="pick(s)"
         >
           <g class="node__body" :class="{ 'is-dim': isDim(s.id) }">
+            <circle v-if="s.anomaly" class="node__sonar" :r="s.r + 3.5" />
             <circle v-if="s.anomaly" class="node__ring" :r="s.r + 3" />
             <circle class="node__dot" :r="s.r" :style="{ fill: dotFill(s) }" />
-            <circle class="node__hit" :r="s.r + 4" />
+            <circle class="node__sheen" :r="s.r" fill="url(#ego-orb-sheen)" />
+            <circle class="node__hit" :r="s.r + 5" />
           </g>
         </g>
 
@@ -352,25 +534,38 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
           @keydown.enter.prevent="pick(s)"
         >
           <g class="node__body" :class="{ 'is-dim': isDim(s.id), 'is-hot': hovered === s.id }">
+            <circle v-if="s.anomaly" class="node__sonar" :r="s.r + 4.5" />
             <circle v-if="s.anomaly" class="node__ring" :r="s.r + 3.5" />
             <circle class="node__dot" :r="s.r" :style="{ fill: dotFill(s) }" />
-            <circle class="node__hit" :r="s.r + 5" />
+            <circle class="node__sheen" :r="s.r" fill="url(#ego-orb-sheen)" />
+            <circle class="node__hit" :r="s.r + 6" />
           </g>
         </g>
 
-        <!-- Center -->
+        <!-- Center sculpted medallion -->
         <g
           v-if="centerShown"
           class="center"
           :transform="`translate(${f(centerShown.x)},${f(centerShown.y)})`"
           :opacity="centerShown.o"
         >
+          <circle
+            class="center__pulse"
+            :r="centerShown.r + 9"
+            :style="{ stroke: dotFill(centerShown) }"
+          />
           <circle v-if="centerShown.anomaly" class="node__ring" :r="centerShown.r + 5" />
-          <circle class="center__disc" :r="centerShown.r" :style="{ fill: dotFill(centerShown) }" />
+          <circle
+            class="center__disc"
+            :r="centerShown.r"
+            :style="{ fill: dotFill(centerShown) }"
+            filter="url(#ego-soft-glow)"
+          />
+          <circle class="node__sheen" :r="centerShown.r" fill="url(#ego-orb-sheen)" />
           <text class="center__initial" dy="0.36em" :opacity="centerLabelOpacity(centerShown)">
             {{ nameLabel(centerShown).slice(0, 1).toUpperCase() }}
           </text>
-          <text class="center__name" :y="centerShown.r + 24" :opacity="centerLabelOpacity(centerShown)">
+          <text class="center__name" :y="centerShown.r + 22" :opacity="centerLabelOpacity(centerShown)">
             {{ nameLabel(centerShown) }}
           </text>
         </g>
@@ -401,7 +596,7 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
           </p>
           <p class="tip__line tip__rel">{{ tip.relation }}</p>
           <p v-if="tip.anomalyLabel" class="tip__line tip__danger">{{ tip.anomalyLabel }}</p>
-          <p class="tip__hint">点击，以 TA 为中心</p>
+          <p class="tip__hint">点击，以 TA 为中心重排圆环</p>
         </div>
       </Transition>
 
@@ -422,8 +617,8 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
         <span v-else class="sk-line" aria-hidden="true" />
       </div>
       <ul class="legend">
-        <li><svg width="28" height="8" aria-hidden="true"><line x1="1" y1="4" x2="27" y2="4" class="lg-solid" /></svg>互相关注</li>
-        <li><svg width="28" height="8" aria-hidden="true"><line x1="1" y1="4" x2="27" y2="4" class="lg-dashed" /></svg>单向关注</li>
+        <li><svg width="24" height="8" aria-hidden="true"><line x1="1" y1="4" x2="23" y2="4" class="lg-solid" /></svg>互相关注</li>
+        <li><svg width="24" height="8" aria-hidden="true"><line x1="1" y1="4" x2="23" y2="4" class="lg-dashed" /></svg>单向关注</li>
         <li>
           <svg width="16" height="16" aria-hidden="true">
             <circle cx="8" cy="8" r="6.5" class="lg-ring" /><circle cx="8" cy="8" r="3.6" class="lg-dot" />
@@ -454,17 +649,99 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
   font-family: var(--font);
 }
 
+/* Floating top-left filter capsule */
+.ego__toolbar {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ego__pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: var(--nav-bg);
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  border: 1px solid var(--hairline);
+}
+.ego-pill {
+  height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+.ego-pill:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.ego-pill.is-active {
+  background: var(--bg-active);
+  color: var(--text);
+  font-weight: 600;
+}
+.ego-pill--danger.is-active {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.ego-pill__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.ego-pill__n {
+  opacity: 0.72;
+  font-size: 11.5px;
+}
+
+.ego-dept-chip {
+  height: 30px;
+  padding: 0 10px 0 11px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--hairline-strong);
+  background: var(--nav-bg);
+  backdrop-filter: blur(14px);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.ego-dept-chip:hover {
+  background: var(--bg-active);
+}
+
 .halo {
   pointer-events: none;
   transform-box: fill-box;
   transform-origin: center;
-  animation: ego-halo-breathe 4.2s ease-in-out infinite;
+  animation: ego-halo-breathe 4.4s ease-in-out infinite;
 }
 @keyframes ego-halo-breathe {
   0%,
   100% {
-    transform: scale(0.96);
-    opacity: 0.85;
+    transform: scale(0.95);
+    opacity: 0.84;
   }
   50% {
     transform: scale(1.06);
@@ -472,12 +749,13 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
   }
 }
 :root[data-theme='light'] .halo {
-  opacity: 0.45;
+  opacity: 0.48;
 }
 .guide {
   fill: none;
   stroke: var(--hairline-strong);
   stroke-width: 1;
+  stroke-opacity: 0.75;
 }
 .guide-orbit {
   fill: none;
@@ -485,27 +763,59 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
   stroke-width: 1;
   stroke-dasharray: 2 10;
   pointer-events: none;
-  animation: ego-orbit-spin 84s linear infinite;
+  animation: ego-orbit-spin 88s linear infinite;
 }
 @keyframes ego-orbit-spin {
   to {
     transform: rotate(360deg);
   }
 }
+.ego__ring-note {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 2;
+  font-size: 12px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+/* Interactive department sectors */
+.sector {
+  cursor: pointer;
+  outline: none;
+  transition: opacity var(--dur-2) var(--ease);
+}
+.sector.is-dim {
+  opacity: 0.25;
+}
+.sector-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 18;
+}
 .sector-arc {
   fill: none;
-  stroke-width: 3;
+  stroke-width: 3.5;
   stroke-linecap: round;
   opacity: 0.85;
+  transition:
+    stroke-width var(--dur-1) var(--ease),
+    opacity var(--dur-1) var(--ease);
+}
+.sector:hover .sector-arc,
+.sector.is-active .sector-arc {
+  stroke-width: 5.5;
+  opacity: 1;
 }
 .sector-label {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 .sector-count {
   fill: var(--text-3);
   font-weight: 500;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .link-outer {
@@ -517,18 +827,18 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
 .link-spoke {
   fill: none;
   stroke: var(--graph-link-strong);
-  stroke-width: 1.2;
-  opacity: 0.7;
+  stroke-width: 1.25;
+  opacity: 0.65;
   transition: opacity var(--dur-2) var(--ease);
 }
 .link-spoke--oneway {
   stroke-dasharray: 3 4;
 }
 .is-hovering .link-outer {
-  opacity: 0.35;
+  opacity: 0.22;
 }
 .is-hovering .link-spoke {
-  opacity: 0.22;
+  opacity: 0.16;
 }
 .hl path {
   fill: none;
@@ -536,11 +846,24 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
   pointer-events: none;
 }
 .hl-solid {
-  stroke-width: 2.1;
+  stroke-width: 2;
+  stroke-opacity: 0.68;
+}
+.hl-flow {
+  stroke-width: 2.2;
+  stroke-opacity: 1;
+  stroke-dasharray: 10 26;
+  animation: ego-energy-flow 1.2s linear infinite;
 }
 .hl-dashed {
+  stroke-width: 1.9;
   stroke-dasharray: 5 5;
   animation: ego-dash-flow 0.9s linear infinite;
+}
+@keyframes ego-energy-flow {
+  to {
+    stroke-dashoffset: -72;
+  }
 }
 @keyframes ego-dash-flow {
   to {
@@ -560,10 +883,10 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
   transition: opacity var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
 }
 .node__body.is-dim {
-  opacity: 0.22;
+  opacity: 0.18;
 }
 .node__body.is-hot {
-  transform: scale(1.35);
+  transform: scale(1.38);
 }
 .node--r2:hover .node__body {
   transform: scale(1.6);
@@ -574,21 +897,32 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
 }
 .node__dot {
   stroke: var(--bg-raised);
-  stroke-width: 1.2;
+  stroke-width: 1;
+}
+.node__sheen {
+  pointer-events: none;
 }
 .node__ring {
   fill: none;
   stroke: var(--danger);
-  stroke-width: 1.5;
-  animation: ego-anom-pulse 2.4s ease-in-out infinite;
+  stroke-width: 1.4;
 }
-@keyframes ego-anom-pulse {
-  0%,
-  100% {
-    stroke-opacity: 0.95;
+.node__sonar {
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 1.1;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ego-sonar-ring 2.6s ease-out infinite;
+}
+@keyframes ego-sonar-ring {
+  0% {
+    transform: scale(0.92);
+    stroke-opacity: 0.72;
   }
-  50% {
-    stroke-opacity: 0.35;
+  100% {
+    transform: scale(1.95);
+    stroke-opacity: 0;
   }
 }
 .node__hit {
@@ -601,20 +935,37 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
 .center {
   pointer-events: none;
 }
+.center__pulse {
+  fill: none;
+  stroke-width: 1.4;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ego-center-sonar 3.2s ease-out infinite;
+}
+@keyframes ego-center-sonar {
+  0% {
+    transform: scale(0.88);
+    stroke-opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.38);
+    stroke-opacity: 0;
+  }
+}
 .center__disc {
   stroke: var(--bg-raised);
-  stroke-width: 3;
+  stroke-width: 2.5;
 }
 .center__initial {
   fill: var(--on-accent);
-  font-size: 26px;
-  font-weight: 600;
+  font-size: 25px;
+  font-weight: 700;
   text-anchor: middle;
 }
 .center__name {
   fill: var(--text);
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 650;
   text-anchor: middle;
   paint-order: stroke;
   stroke: var(--bg-raised);
@@ -635,11 +986,13 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
 /* Hover card */
 .tip {
   position: absolute;
-  z-index: 3;
+  z-index: 4;
   width: 260px;
   padding: 14px 16px;
   border-radius: var(--r-card);
-  background: var(--bg-raised-2);
+  background: var(--nav-bg);
+  backdrop-filter: saturate(180%) blur(18px);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
   border: 1px solid var(--hairline-strong);
   box-shadow: var(--shadow-pop);
   pointer-events: none;
@@ -652,20 +1005,20 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
 }
 .tip__name {
   font-weight: 600;
-  font-size: 17px;
+  font-size: 16.5px;
   line-height: 1.25;
 }
 .tip__id {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--text-3);
 }
 .tip__line {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--fs-small);
+  font-size: 14px;
   color: var(--text-2);
-  line-height: 1.6;
+  line-height: 1.55;
 }
 .tip__rel {
   color: var(--text);
@@ -678,7 +1031,7 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
   margin-top: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--hairline);
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--text-3);
 }
 .dot {
@@ -699,8 +1052,8 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
 
 .ego__busy {
   position: absolute;
-  top: 18px;
-  right: 20px;
+  top: 14px;
+  right: 16px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -743,11 +1096,11 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
   border: 1px dashed var(--hairline-strong);
 }
 .sk-ring--2 {
-  width: min(78%, 460px);
+  width: min(74%, 440px);
   aspect-ratio: 1;
 }
 .sk-ring--1 {
-  width: min(42%, 250px);
+  width: min(40%, 240px);
   aspect-ratio: 1;
   animation-delay: 0.2s;
 }
@@ -771,8 +1124,8 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px 24px;
-  padding: 16px 28px 22px;
+  gap: 10px 20px;
+  padding: 12px 24px 14px;
   border-top: 1px solid var(--hairline);
 }
 .ego__counts {
@@ -780,7 +1133,7 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: var(--fs-body);
+  font-size: 15px;
   color: var(--text-2);
 }
 .ego__counts .num {
@@ -788,31 +1141,31 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
   font-weight: 600;
 }
 .ego__counts :deep(.latency) {
-  margin-left: 8px;
+  margin-left: 6px;
 }
 .trunc {
-  font-size: 13px;
+  font-size: 12.5px;
 }
 .sk-line {
   display: block;
-  width: 220px;
+  width: 200px;
   height: 14px;
   border-radius: 7px;
   background: var(--bg-active);
 }
 .legend {
   display: flex;
-  gap: 18px;
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--text-2);
 }
 .legend li {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 .lg-solid,
 .lg-dashed {

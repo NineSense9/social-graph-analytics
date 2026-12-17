@@ -175,20 +175,20 @@ const caption = computed(() => {
 
 <style scoped>
 .scatter__chart {
-  padding: var(--s-5) var(--s-5) var(--s-4);
+  padding: 18px 22px 14px;
 }
 .scatter__canvas {
   width: 100%;
-  height: min(560px, 62vh);
-  min-height: 380px;
+  height: clamp(310px, 46vh, 460px);
+  min-height: 310px;
 }
 .scatter__caption {
   list-style: none;
-  margin: var(--s-5) auto 0;
+  margin: 18px auto 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px var(--s-6);
+  gap: 8px var(--s-6);
   max-width: 980px;
   font-size: var(--fs-small);
   color: var(--text-2);

@@ -11,11 +11,14 @@ import { useWorkbenchStore } from '@/stores/workbenchStore'
 import type { DetectAnomalyResponse, DetectionMethodId, MethodEvalResult } from '@/types/api'
 import { useInView } from './useInView'
 
+const props = withDefaults(defineProps<{ active?: boolean }>(), { active: false })
+
 const store = useWorkbenchStore()
 const router = useRouter()
 
 const root = ref<HTMLElement | null>(null)
-const seen = useInView(root, { threshold: 0.2 })
+const ioSeen = useInView(root, { threshold: 0.2 })
+const seen = computed(() => props.active || ioSeen.value)
 
 const METHODS: Array<{ id: DetectionMethodId; name: string; kind: string }> = [
   { id: 'zscore', name: '多维 Z-Score', kind: '统计阈值基线' },

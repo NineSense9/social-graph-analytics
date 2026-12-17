@@ -170,12 +170,12 @@ function goPath() {
 
 <style scoped>
 .dossier {
-  padding: 28px;
+  padding: 22px 24px;
 }
 .who {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 15px;
   transition: opacity var(--dur-2) var(--ease);
 }
 .who.is-stale {
@@ -220,9 +220,9 @@ function goPath() {
 .facts {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin: 22px 0 0;
-  padding: 16px 0;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 13px 0;
   border-top: 1px solid var(--hairline);
   border-bottom: 1px solid var(--hairline);
 }
@@ -291,15 +291,15 @@ function goPath() {
 }
 
 .report {
-  margin-top: 26px;
+  margin-top: 18px;
 }
 .report__title {
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 600;
 }
 .report__sub {
   margin-top: 2px;
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--text-2);
 }
 .danger {
@@ -307,11 +307,11 @@ function goPath() {
 }
 .rows {
   list-style: none;
-  margin: 14px 0 0;
+  margin: 10px 0 0;
   padding: 0;
 }
 .row {
-  padding: 12px 8px;
+  padding: 9px 8px;
   margin: 0 -8px;
   border-radius: 10px;
   border-top: 1px solid var(--hairline);

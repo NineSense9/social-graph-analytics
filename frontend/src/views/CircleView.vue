@@ -216,43 +216,53 @@ const booting = computed(() => !users.value.length && !isEmptyDb.value)
 
 <template>
   <main class="page circle">
-    <header class="head">
-      <h1 class="page-title">社交圈</h1>
-      <p class="page-lede">选一个人，看他认识谁，以及他的朋友又认识谁。</p>
-    </header>
-
-    <div v-if="isEmptyDb" class="tile empty-db">
-      <EmptyState title="数据库里还没有人" text="先去数据管理加载一份社交网络数据集，再回来看每个人的社交圈。">
-        <template #icon><Database :size="36" :stroke-width="1.6" /></template>
-        <UiButton variant="primary" @click="router.push('/data')">去数据管理</UiButton>
-      </EmptyState>
+    <div v-if="isEmptyDb" class="empty-wrap">
+      <header class="head-empty">
+        <h1 class="page-title">社交圈</h1>
+        <p class="page-lede">选一个人，看他认识谁，以及他的朋友又认识谁。</p>
+      </header>
+      <div class="tile empty-db">
+        <EmptyState title="数据库里还没有人" text="先去数据管理加载一份社交网络数据集，再回来看每个人的社交圈。">
+          <template #icon><Database :size="36" :stroke-width="1.6" /></template>
+          <UiButton variant="primary" @click="router.push('/data')">去数据管理</UiButton>
+        </EmptyState>
+      </div>
     </div>
 
     <template v-else>
-      <div class="controls">
-        <div v-if="mode === 'ego'" class="controls__pick">
-          <UserPicker v-model="egoPicker" placeholder="搜索一个人的姓名或 ID" />
+      <header class="circle__bar">
+        <div class="circle__title-wrap">
+          <h1 class="circle__title">社交圈</h1>
+          <p class="circle__sub">
+            {{ mode === 'ego' ? '点击圆环节点重排中心，悬停或点击外圈院系可定向筛选' : '查找两位用户之间的共同认识好友' }}
+          </p>
         </div>
-        <div v-else class="controls__pair">
-          <div class="pair__field">
-            <span class="pair__tag" aria-hidden="true">A</span>
-            <UserPicker v-model="draftA" placeholder="第一个人" />
-          </div>
-          <button type="button" class="swap" aria-label="交换 A 和 B" title="交换 A 和 B" @click="swap">
-            <ArrowLeftRight :size="18" :stroke-width="1.8" />
-          </button>
-          <div class="pair__field">
-            <span class="pair__tag" aria-hidden="true">B</span>
-            <UserPicker v-model="draftB" placeholder="第二个人" />
-          </div>
-          <UiButton variant="primary" size="lg" :disabled="!canQuery" :loading="commonLoading" @click="runCommon">
-            <Search v-if="!commonLoading" :size="17" :stroke-width="2" />查找共同好友
-          </UiButton>
-        </div>
-        <Segmented v-model="modeModel" :options="modeOptions" class="controls__seg" />
-      </div>
 
-      <!-- MODE A -->
+        <div class="circle__actions">
+          <div v-if="mode === 'ego'" class="controls__pick">
+            <UserPicker v-model="egoPicker" placeholder="搜索一个人的姓名或 ID" />
+          </div>
+          <div v-else class="controls__pair">
+            <div class="pair__field">
+              <span class="pair__tag" aria-hidden="true">A</span>
+              <UserPicker v-model="draftA" placeholder="第一个人" />
+            </div>
+            <button type="button" class="swap" aria-label="交换 A 和 B" title="交换 A 和 B" @click="swap">
+              <ArrowLeftRight :size="17" :stroke-width="1.8" />
+            </button>
+            <div class="pair__field">
+              <span class="pair__tag" aria-hidden="true">B</span>
+              <UserPicker v-model="draftB" placeholder="第二个人" />
+            </div>
+            <UiButton variant="primary" :disabled="!canQuery" :loading="commonLoading" @click="runCommon">
+              <Search v-if="!commonLoading" :size="16" :stroke-width="2" />查找共同好友
+            </UiButton>
+          </div>
+          <Segmented v-model="modeModel" :options="modeOptions" class="controls__seg" />
+        </div>
+      </header>
+
+      <!-- MODE A: Fits cleanly inside 100vh without vertical scrolling -->
       <div v-if="mode === 'ego'" class="grid">
         <section class="tile ego-tile" aria-label="两层社交圈">
           <div v-if="egoError && !nhop && !nhopLoading" class="ego-error">
@@ -283,21 +293,50 @@ const booting = computed(() => !users.value.length && !isEmptyDb.value)
 </template>
 
 <style scoped>
-.head {
+.circle {
+  padding-top: calc(var(--nav-h) + 34px);
+  padding-bottom: 24px;
+}
+.head-empty {
   margin-bottom: var(--s-6);
 }
-.controls {
+.circle__bar {
   display: flex;
   align-items: center;
-  gap: 16px;
-  margin-bottom: var(--s-5);
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.circle__title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.circle__title {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.circle__sub {
+  font-size: 14.5px;
+  color: var(--text-2);
+}
+.circle__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 0;
 }
 .controls__pick {
-  flex: 1;
-  max-width: 560px;
+  width: clamp(240px, 23vw, 340px);
 }
 .controls__pair {
   flex: 1;
+  max-width: 720px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -308,25 +347,25 @@ const booting = computed(() => !users.value.length && !isEmptyDb.value)
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 .pair__tag {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   flex-shrink: 0;
   border-radius: 50%;
   background: var(--bg-active);
   color: var(--text-2);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
 }
 .swap {
   display: inline-grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   flex-shrink: 0;
   border-radius: 50%;
   border: 1px solid var(--hairline);
@@ -346,21 +385,22 @@ const booting = computed(() => !users.value.length && !isEmptyDb.value)
   transform: rotate(180deg);
 }
 .controls__seg {
-  margin-left: auto;
   flex-shrink: 0;
 }
 
+/* Single-viewport fit: full concentric ego diagram + footer always visible on entry */
 .grid {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(340px, 1fr);
-  gap: var(--s-5);
-  align-items: start;
+  grid-template-columns: minmax(0, 2.05fr) minmax(340px, 1fr);
+  gap: 18px;
+  height: calc(100vh - var(--nav-h) - 118px);
+  min-height: 540px;
+  max-height: 820px;
+  align-items: stretch;
 }
 .ego-tile {
-  height: 700px;
+  height: 100%;
   overflow: hidden;
-  position: sticky;
-  top: calc(var(--nav-h) + 16px);
 }
 .ego-error {
   height: 100%;
@@ -368,36 +408,45 @@ const booting = computed(() => !users.value.length && !isEmptyDb.value)
   place-items: center;
 }
 .dossier-tile {
-  min-height: 700px;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .empty-db {
   padding: var(--s-6) 0;
 }
 
 @media (max-width: 1080px) {
+  .circle__bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .circle__actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  .controls__pick {
+    flex: 1;
+    width: auto;
+  }
   .grid {
     grid-template-columns: 1fr;
+    height: auto;
+    max-height: none;
   }
   .ego-tile {
-    position: relative;
-    top: 0;
-    height: 620px;
+    height: 600px;
   }
   .dossier-tile {
-    min-height: 0;
-  }
-  .controls {
-    flex-wrap: wrap;
+    height: auto;
+    overflow-y: visible;
   }
   .controls__pair {
     flex-wrap: wrap;
     flex-basis: 100%;
   }
   .pair__field {
-    flex-basis: 260px;
-  }
-  .controls__seg {
-    margin-left: 0;
+    flex-basis: 240px;
   }
 }
 </style>

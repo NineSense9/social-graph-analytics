@@ -1,7 +1,9 @@
 <script setup lang="ts">
 /**
- * 总览 — a scroll story in five beats:
- * hero 3D constellation → anomaly fingerprints → department chord → degree scatter → algorithm results.
+ * 总览 — a five-slide full-viewport presentation:
+ * 01 hero 3D constellation → 02 anomaly fingerprints → 03 department chord
+ * → 04 degree scatter → 05 algorithm results.
+ * Each mouse-wheel notch smoothly transitions one full screen.
  */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -13,7 +15,7 @@ import FingerprintTiles from '@/components/home/FingerprintTiles.vue'
 import DepartmentChord from '@/components/home/DepartmentChord.vue'
 import DegreeScatter from '@/components/home/DegreeScatter.vue'
 import AlgorithmResult from '@/components/home/AlgorithmResult.vue'
-import { prefersReducedMotion, useInView } from '@/components/home/useInView'
+import { prefersReducedMotion } from '@/components/home/useInView'
 import { graphApi } from '@/api'
 import { useWorkbenchStore } from '@/stores/workbenchStore'
 import { isAnomalyGroup } from '@/utils/palette'
@@ -107,7 +109,6 @@ function animateTelemetry() {
 }
 
 watch([nodeCount, edgeCount, anomalyCount], animateTelemetry, { immediate: true })
-onBeforeUnmount(() => cancelAnimationFrame(countRaf))
 
 const scores = computed(() => {
   const m = new Map<string, number>()
@@ -115,19 +116,102 @@ const scores = computed(() => {
   return m
 })
 
-/* Scroll-triggered reveal observers for the 4 narrative beats below the fold */
-const beat1 = ref<HTMLElement | null>(null)
-const beat2 = ref<HTMLElement | null>(null)
-const beat3 = ref<HTMLElement | null>(null)
-const beat4 = ref<HTMLElement | null>(null)
-const inBeat1 = useInView(beat1, { threshold: 0.14 })
-const inBeat2 = useInView(beat2, { threshold: 0.14 })
-const inBeat3 = useInView(beat3, { threshold: 0.14 })
-const inBeat4 = useInView(beat4, { threshold: 0.14 })
+/* ---------- Full-Viewport Slide Deck Controller ---------- */
+const SLIDES = [
+  { id: 'hero', label: '全景星图' },
+  { id: 'fingerprints', label: '异常指纹' },
+  { id: 'chord', label: '社群脉络' },
+  { id: 'scatter', label: '分布象限' },
+  { id: 'algorithms', label: '算法答卷' },
+] as const
 
-function scrollToStory() {
-  beat1.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+const deckEl = ref<HTMLDivElement | null>(null)
+const activeSlide = ref(0)
+const visited = ref<Set<number>>(new Set([0]))
+let wheelLockedUntil = 0
+let wheelDeltaAcc = 0
+let wheelResetTimer: ReturnType<typeof setTimeout> | null = null
+
+function isDeckDesktop(): boolean {
+  return typeof window !== 'undefined' && window.innerWidth > 960 && window.innerHeight >= 660
 }
+
+function goToSlide(idx: number) {
+  const el = deckEl.value
+  if (!el) return
+  const clamped = Math.max(0, Math.min(SLIDES.length - 1, idx))
+  activeSlide.value = clamped
+  visited.value.add(clamped)
+  const target = el.children[clamped] as HTMLElement | undefined
+  if (target) {
+    el.scrollTo({
+      top: target.offsetTop,
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    })
+  }
+}
+
+function onDeckScroll() {
+  const el = deckEl.value
+  if (!el || !el.clientHeight) return
+  const idx = Math.max(0, Math.min(SLIDES.length - 1, Math.round(el.scrollTop / el.clientHeight)))
+  if (idx !== activeSlide.value) {
+    activeSlide.value = idx
+    visited.value.add(idx)
+  }
+}
+
+function onDeckWheel(e: WheelEvent) {
+  if (!hasData.value || !isDeckDesktop()) return
+  // Allow pinch-zoom or horizontal trackpad gestures naturally
+  if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
+  e.preventDefault()
+
+  const now = performance.now()
+  if (now < wheelLockedUntil) return
+
+  wheelDeltaAcc += e.deltaY
+  if (wheelResetTimer) clearTimeout(wheelResetTimer)
+  wheelResetTimer = setTimeout(() => {
+    wheelDeltaAcc = 0
+  }, 140)
+
+  if (Math.abs(wheelDeltaAcc) < 22) return
+  const dir = wheelDeltaAcc > 0 ? 1 : -1
+  wheelDeltaAcc = 0
+  const next = activeSlide.value + dir
+  if (next < 0 || next >= SLIDES.length) return
+  wheelLockedUntil = now + 680
+  goToSlide(next)
+}
+
+function onKeyDown(e: KeyboardEvent) {
+  if (!hasData.value || !isDeckDesktop()) return
+  const tag = (e.target as HTMLElement | null)?.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+  if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+    e.preventDefault()
+    goToSlide(activeSlide.value + 1)
+  } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+    e.preventDefault()
+    goToSlide(activeSlide.value - 1)
+  } else if (e.key === 'Home') {
+    e.preventDefault()
+    goToSlide(0)
+  } else if (e.key === 'End') {
+    e.preventDefault()
+    goToSlide(SLIDES.length - 1)
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onKeyDown)
+})
+onBeforeUnmount(() => {
+  cancelAnimationFrame(countRaf)
+  if (wheelResetTimer) clearTimeout(wheelResetTimer)
+  window.removeEventListener('keydown', onKeyDown)
+})
 
 async function loadSample() {
   try {
@@ -139,139 +223,187 @@ async function loadSample() {
 </script>
 
 <template>
-  <div class="home">
-    <section class="hero" aria-label="社交网络全景">
-      <NetworkConstellation
-        v-if="hasData"
-        class="hero__graph"
-        :class="{ 'is-ready': ready }"
-        :nodes="nodes"
-        :edges="edges"
-        @ready="ready = true"
-      />
+  <div class="home-shell">
+    <div
+      ref="deckEl"
+      class="home"
+      :class="{ 'home--deck': hasData }"
+      @scroll.passive="onDeckScroll"
+      @wheel="onDeckWheel"
+    >
+      <!-- SLIDE 01: Hero Constellation -->
+      <section class="slide hero" aria-label="社交网络全景">
+        <NetworkConstellation
+          v-if="hasData"
+          class="hero__graph"
+          :class="{ 'is-ready': ready }"
+          :nodes="nodes"
+          :edges="edges"
+          @ready="ready = true"
+        />
 
-      <div v-if="isEmpty" class="hero__empty">
-        <EmptyState
-          title="数据库还是空的"
-          text="先载入示例数据：一所大学几个院系的同学和他们之间的关注关系，其中混入了少量异常账号。"
-        >
-          <template #icon><Database :size="36" :stroke-width="1.6" /></template>
-          <UiButton variant="primary" size="lg" :loading="isLoadingPreset" @click="loadSample">载入示例数据</UiButton>
-        </EmptyState>
-      </div>
-
-      <div v-else class="hero__copy">
-        <h1 class="hero__title">
-          真实的人际脉络，<br />
-          <span class="hero__title-tone">藏不住伪装的<span class="hero__title-mark">异类</span>。</span>
-        </h1>
-
-        <p class="hero__lede">
-          将整张社交关系网实时展开为三维星座图谱——同窗社群自然凝聚，潜伏其间的刷粉营销、抱团水军与机器账号便在拓扑结构下无处隐身。
-        </p>
-
-        <dl v-if="nodeCount" class="hero__telemetry">
-          <div class="telemetry__cell">
-            <dd class="telemetry__val num">{{ fmtInt(animNodes) }}</dd>
-            <dt class="telemetry__key">社交账号 · {{ deptCount }} 个社群</dt>
-          </div>
-          <div class="telemetry__cell">
-            <dd class="telemetry__val num">{{ fmtInt(animEdges) }}</dd>
-            <dt class="telemetry__key">关注连接脉络</dt>
-          </div>
-          <div class="telemetry__cell">
-            <dd class="telemetry__val num" :class="{ 'is-danger': anomalyCount > 0 }">
-              <span v-if="anomalyCount > 0" class="telemetry__pulse" aria-hidden="true" />
-              {{ fmtInt(animAnomalies) }}
-            </dd>
-            <dt class="telemetry__key">{{ anomalyCount > 0 ? '潜伏异常节点' : '当前无标注异常' }}</dt>
-          </div>
-        </dl>
-        <p v-else-if="loadFailed" class="hero__error">没能读到图数据，请确认后端服务已启动。</p>
-        <div v-else class="hero__telemetry hero__telemetry--skel" aria-hidden="true" />
-
-        <div class="hero__actions">
-          <UiButton variant="primary" size="lg" class="hero__cta" @click="router.push('/anomaly')">
-            <span>开始异常检测</span>
-            <ArrowRight :size="18" :stroke-width="2.1" class="hero__cta-arrow" />
-          </UiButton>
-          <UiButton variant="secondary" size="lg" @click="router.push('/circle')">探索个人社交圈</UiButton>
-          <UiButton v-if="loadFailed" variant="secondary" size="lg" @click="load">重新读取</UiButton>
+        <div v-if="isEmpty" class="hero__empty">
+          <EmptyState
+            title="数据库还是空的"
+            text="先载入示例数据：一所大学几个院系的同学和他们之间的关注关系，其中混入了少量异常账号。"
+          >
+            <template #icon><Database :size="36" :stroke-width="1.6" /></template>
+            <UiButton variant="primary" size="lg" :loading="isLoadingPreset" @click="loadSample">载入示例数据</UiButton>
+          </EmptyState>
         </div>
-      </div>
 
-      <button v-if="hasData" type="button" class="hero__hint" aria-label="向下滚动查看结构指纹" @click="scrollToStory">
-        <ChevronDown :size="22" :stroke-width="1.9" />
+        <div v-else class="hero__copy">
+          <h1 class="hero__title">
+            真实的人际脉络，<br />
+            <span class="hero__title-tone">藏不住伪装的<span class="hero__title-mark">异类</span>。</span>
+          </h1>
+
+          <p class="hero__lede">
+            将整张社交关系网实时展开为三维星座图谱——同窗社群自然凝聚，潜伏其间的刷粉营销、抱团水军与机器账号便在拓扑结构下无处隐身。
+          </p>
+
+          <dl v-if="nodeCount" class="hero__telemetry">
+            <div class="telemetry__cell">
+              <dd class="telemetry__val num">{{ fmtInt(animNodes) }}</dd>
+              <dt class="telemetry__key">社交账号 · {{ deptCount }} 个社群</dt>
+            </div>
+            <div class="telemetry__cell">
+              <dd class="telemetry__val num">{{ fmtInt(animEdges) }}</dd>
+              <dt class="telemetry__key">关注连接脉络</dt>
+            </div>
+            <div class="telemetry__cell">
+              <dd class="telemetry__val num" :class="{ 'is-danger': anomalyCount > 0 }">
+                <span v-if="anomalyCount > 0" class="telemetry__pulse" aria-hidden="true" />
+                {{ fmtInt(animAnomalies) }}
+              </dd>
+              <dt class="telemetry__key">{{ anomalyCount > 0 ? '潜伏异常节点' : '当前无标注异常' }}</dt>
+            </div>
+          </dl>
+          <p v-else-if="loadFailed" class="hero__error">没能读到图数据，请确认后端服务已启动。</p>
+          <div v-else class="hero__telemetry hero__telemetry--skel" aria-hidden="true" />
+
+          <div class="hero__actions">
+            <UiButton variant="primary" size="lg" class="hero__cta" @click="router.push('/anomaly')">
+              <span>开始异常检测</span>
+              <ArrowRight :size="18" :stroke-width="2.1" class="hero__cta-arrow" />
+            </UiButton>
+            <UiButton variant="secondary" size="lg" @click="router.push('/circle')">探索个人社交圈</UiButton>
+            <UiButton v-if="loadFailed" variant="secondary" size="lg" @click="load">重新读取</UiButton>
+          </div>
+        </div>
+
+        <button v-if="hasData" type="button" class="hero__hint" aria-label="向下翻页查看异常结构指纹" @click="goToSlide(1)">
+          <ChevronDown :size="22" :stroke-width="1.9" />
+        </button>
+      </section>
+
+      <template v-if="hasData">
+        <!-- SLIDE 02: Three Anomaly Fingerprints -->
+        <section class="slide beat" :class="{ 'is-inview': visited.has(1) || activeSlide === 1 }">
+          <div class="beat__inner">
+            <header class="beat__head">
+              <h2 class="beat__title">三种不是真人的账号，留下了三种形状。</h2>
+              <p class="beat__lede">无需查看发言内容，仅凭连接拓扑就能将它们当场识别。</p>
+            </header>
+            <div class="beat__body">
+              <FingerprintTiles :nodes="nodes" :edges="edges" :scores="scores" :active="activeSlide === 1" />
+            </div>
+          </div>
+        </section>
+
+        <!-- SLIDE 03: Department Chord -->
+        <section class="slide beat" :class="{ 'is-inview': visited.has(2) || activeSlide === 2 }">
+          <div class="beat__inner">
+            <header class="beat__head">
+              <h2 class="beat__title">{{ deptCount }} 个社群之间，谁和谁走得最近。</h2>
+              <p class="beat__lede">每条渐变色带代表院系间的跨圈关注，悬停可追踪流向，也可一键叠加异常渗透。</p>
+            </header>
+            <div class="beat__body">
+              <DepartmentChord :nodes="nodes" :edges="edges" />
+            </div>
+          </div>
+        </section>
+
+        <!-- SLIDE 04: Degree × Clustering Scatter -->
+        <section class="slide beat" :class="{ 'is-inview': visited.has(3) || activeSlide === 3 }">
+          <div class="beat__inner">
+            <header class="beat__head">
+              <h2 class="beat__title">把每个人投射到二维坐标，异类自己跑到了角落。</h2>
+              <p class="beat__lede">横轴为连接数，纵轴为聚类系数——衡量一个人的好友之间彼此互相认识的紧密程度。</p>
+            </header>
+            <div class="beat__body">
+              <DegreeScatter :nodes="nodes" />
+            </div>
+          </div>
+        </section>
+
+        <!-- SLIDE 05: Four Algorithms Comparison -->
+        <section class="slide beat beat--last" :class="{ 'is-inview': visited.has(4) || activeSlide === 4 }">
+          <div class="beat__inner">
+            <header class="beat__head">
+              <h2 class="beat__title">四种算法，同一份答卷。</h2>
+              <p class="beat__lede">提取完全相同的六维结构特征，交给统计基线与谱图嵌入模型同场竞技。</p>
+            </header>
+            <div class="beat__body">
+              <AlgorithmResult :active="visited.has(4) || activeSlide === 4" />
+            </div>
+          </div>
+          <footer class="home__footer">面向社交网络的图数据管理与分析系统 · Neo4j + FastAPI + Vue 3</footer>
+        </section>
+      </template>
+    </div>
+
+    <!-- Right-edge floating slide navigation dots -->
+    <nav v-if="hasData" class="slide-rail" aria-label="首页章节导航">
+      <button
+        v-for="(s, idx) in SLIDES"
+        :key="s.id"
+        type="button"
+        class="rail-dot"
+        :class="{ 'is-active': activeSlide === idx }"
+        :aria-label="`跳转到第 ${idx + 1} 幕：${s.label}`"
+        :aria-current="activeSlide === idx ? 'step' : undefined"
+        @click="goToSlide(idx)"
+      >
+        <span class="rail-dot__label">{{ s.label }}</span>
+        <span class="rail-dot__pip" aria-hidden="true" />
       </button>
-    </section>
-
-    <template v-if="hasData">
-      <section ref="beat1" class="beat" :class="{ 'is-inview': inBeat1 }">
-        <div class="beat__inner">
-          <header class="beat__head">
-            <h2 class="beat__title">三种不是真人的账号，留下了三种形状。</h2>
-            <p class="beat__lede">它们的行为藏不住：无需查看发言内容，仅凭连接拓扑就能把它们暴露出来。</p>
-          </header>
-          <div class="beat__body">
-            <FingerprintTiles :nodes="nodes" :edges="edges" :scores="scores" />
-          </div>
-        </div>
-      </section>
-
-      <section ref="beat2" class="beat" :class="{ 'is-inview': inBeat2 }">
-        <div class="beat__inner">
-          <header class="beat__head">
-            <h2 class="beat__title">{{ deptCount }} 个社群之间，谁和谁走得最近。</h2>
-            <p class="beat__lede">每条色带代表两个社群之间的跨圈关注往来，越宽则联系越紧密。移入任意弧段即可追踪流向。</p>
-          </header>
-          <div class="beat__body">
-            <DepartmentChord :nodes="nodes" :edges="edges" />
-          </div>
-        </div>
-      </section>
-
-      <section ref="beat3" class="beat" :class="{ 'is-inview': inBeat3 }">
-        <div class="beat__inner">
-          <header class="beat__head">
-            <h2 class="beat__title">把每个人投射到二维坐标，异类自己跑到了角落。</h2>
-            <p class="beat__lede">横轴是连接数，纵轴是聚类系数——即一个人的朋友之间彼此也互相认识的紧密程度。</p>
-          </header>
-          <div class="beat__body">
-            <DegreeScatter :nodes="nodes" />
-          </div>
-        </div>
-      </section>
-
-      <section ref="beat4" class="beat beat--last" :class="{ 'is-inview': inBeat4 }">
-        <div class="beat__inner">
-          <header class="beat__head">
-            <h2 class="beat__title">四种算法，同一份答卷。</h2>
-            <p class="beat__lede">提取完全相同的六维结构特征，交给统计基线与谱图嵌入模型同场竞技。</p>
-          </header>
-          <div class="beat__body">
-            <AlgorithmResult />
-          </div>
-        </div>
-      </section>
-    </template>
-
-    <footer class="home__footer">面向社交网络的图数据管理与分析系统 · Neo4j + FastAPI + Vue 3</footer>
+    </nav>
   </div>
 </template>
 
 <style scoped>
-.home {
+.home-shell {
   position: relative;
   z-index: 1;
-  min-height: 100vh;
 }
 
-/* ---------- Hero ---------- */
-.hero {
+.home {
+  min-height: 100vh;
+}
+.home--deck {
+  height: 100vh;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scroll-behavior: smooth;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+.home--deck::-webkit-scrollbar {
+  display: none;
+}
+
+.slide {
   position: relative;
   height: 100vh;
-  min-height: 700px;
+  min-height: 660px;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
   overflow: hidden;
+}
+
+/* ---------- Slide 01: Hero ---------- */
+.hero {
   background: var(--hero-bg);
 }
 .hero__graph {
@@ -282,7 +414,6 @@ async function loadSample() {
   opacity: 1;
 }
 
-/* Vertically centered optical lockup on the left ~35% column */
 .hero__copy {
   position: absolute;
   left: clamp(44px, 5.4vw, 104px);
@@ -367,7 +498,6 @@ async function loadSample() {
   text-wrap: pretty;
 }
 
-/* 3-Column Architectural Telemetry Strip */
 .hero__telemetry {
   margin: 28px 0 0;
   padding: 18px 0;
@@ -499,10 +629,12 @@ async function loadSample() {
   }
 }
 
-/* ---------- Story beats ---------- */
+/* ---------- Slides 02–05: Full-viewport Story Beats ---------- */
 .beat {
-  position: relative;
-  padding: 104px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: calc(var(--nav-h) + 32px) 0 36px;
   border-top: 1px solid var(--hairline);
 }
 .beat__inner {
@@ -513,19 +645,19 @@ async function loadSample() {
 }
 .beat__head {
   text-align: center;
-  margin-bottom: 54px;
+  margin-bottom: clamp(22px, 3.2vh, 42px);
   opacity: 0;
-  transform: translateY(24px);
+  transform: translateY(20px);
   transition:
-    opacity 680ms var(--ease),
-    transform 680ms var(--ease);
+    opacity 640ms var(--ease),
+    transform 640ms var(--ease);
 }
 .beat__body {
   opacity: 0;
-  transform: translateY(28px);
+  transform: translateY(24px);
   transition:
-    opacity 760ms 110ms var(--ease),
-    transform 760ms 110ms var(--ease);
+    opacity 720ms 90ms var(--ease),
+    transform 720ms 90ms var(--ease);
 }
 .beat.is-inview .beat__head,
 .beat.is-inview .beat__body {
@@ -533,29 +665,95 @@ async function loadSample() {
   transform: translateY(0);
 }
 .beat__title {
-  font-size: var(--fs-h1);
+  font-size: clamp(30px, 2.55vw, 42px);
   font-weight: 700;
   line-height: 1.16;
   letter-spacing: var(--track-tight);
 }
 .beat__lede {
-  margin: 14px auto 0;
-  max-width: 50ch;
-  font-size: 18px;
+  margin: 10px auto 0;
+  max-width: 60ch;
+  font-size: 16.5px;
   color: var(--text-2);
 }
 .beat--last {
-  padding-bottom: 92px;
+  padding-bottom: 58px;
 }
 
 .home__footer {
-  max-width: var(--content-max);
-  margin: 0 auto;
-  padding: var(--s-6) var(--page-pad) var(--s-7);
-  border-top: 1px solid var(--hairline);
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 18px;
   text-align: center;
   font-size: var(--fs-caption);
   color: var(--text-3);
+}
+
+/* ---------- Right-edge Slide Progress Rail ---------- */
+.slide-rail {
+  position: fixed;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.rail-dot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.rail-dot__pip {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--text-3);
+  opacity: 0.48;
+  transition:
+    height var(--dur-2) var(--ease),
+    background-color var(--dur-2) var(--ease),
+    opacity var(--dur-2) var(--ease);
+}
+.rail-dot:hover .rail-dot__pip {
+  opacity: 0.9;
+  background: var(--text);
+}
+.rail-dot.is-active .rail-dot__pip {
+  height: 24px;
+  background: var(--accent);
+  opacity: 1;
+}
+.rail-dot__label {
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--nav-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--hairline-strong);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(6px);
+  pointer-events: none;
+  transition:
+    opacity var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+.rail-dot:hover .rail-dot__label,
+.rail-dot:focus-visible .rail-dot__label {
+  opacity: 1;
+  transform: translateX(0);
 }
 
 @media (max-width: 1280px) {
@@ -565,6 +763,28 @@ async function loadSample() {
   }
   .hero__copy {
     width: min(440px, 36vw);
+  }
+}
+@media (max-width: 960px), (max-height: 659px) {
+  .home--deck {
+    height: auto;
+    overflow-y: visible;
+    scroll-snap-type: none;
+  }
+  .slide {
+    height: auto;
+    min-height: 100vh;
+    scroll-snap-align: none;
+    overflow: visible;
+  }
+  .beat {
+    padding: 72px 0;
+  }
+  .beat--last {
+    padding-bottom: 84px;
+  }
+  .slide-rail {
+    display: none;
   }
 }
 @media (max-width: 880px) {
@@ -580,14 +800,14 @@ async function loadSample() {
     font-size: 36px;
     text-wrap: balance;
   }
-  .beat {
-    padding: 68px 0;
-  }
   .beat__title {
-    font-size: 32px;
+    font-size: 30px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .home--deck {
+    scroll-behavior: auto;
+  }
   .hero__graph,
   .beat__head,
   .beat__body {

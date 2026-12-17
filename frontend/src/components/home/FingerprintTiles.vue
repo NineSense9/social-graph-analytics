@@ -1,29 +1,34 @@
 <script setup lang="ts">
 /**
- * Three anomaly fingerprints. Each tile describes ONE real representative account
- * of that type (sorted by defining structural trait first) in plain words.
+ * Three anomaly fingerprints backed by real HiDPI 3D Canvas specimens
+ * and architectural 3-column structural telemetry bars.
  */
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowUpRight } from 'lucide-vue-next'
-import AnomalyGlyph from '@/components/ui/AnomalyGlyph.vue'
+import AnomalySpecimenCanvas from '@/components/home/AnomalySpecimenCanvas.vue'
 import type { GraphEdge, GraphNode } from '@/types/api'
 import { ANOMALY_TYPES, type AnomalyTypeKey } from '@/utils/palette'
-import { useInView } from './useInView'
 
-const props = defineProps<{
-  nodes: GraphNode[]
-  edges: GraphEdge[]
-  /** id → anomaly score from the latest detection run (if any). */
-  scores: Map<string, number>
-}>()
+const props = withDefaults(
+  defineProps<{
+    nodes: GraphNode[]
+    edges: GraphEdge[]
+    scores: Map<string, number>
+    active?: boolean
+  }>(),
+  { active: true },
+)
 
 const router = useRouter()
 const TYPES: AnomalyTypeKey[] = ['spammer', 'clique', 'random_bot']
+const TOPO_TAG: Record<AnomalyTypeKey, string> = {
+  spammer: '星型辐射',
+  clique: 'K6 闭合晶格',
+  random_bot: '跨圈随机桥接',
+}
 
-const tileEls = TYPES.map(() => ref<HTMLElement | null>(null))
-const inView = tileEls.map((el) => useInView(el, { threshold: 0.35 }))
-
+const hoveredIdx = ref<number | null>(null)
 const fmt2 = (v: number) => (Number.isFinite(v) ? v.toFixed(2) : '—')
 
 interface Metric {
@@ -33,6 +38,7 @@ interface Metric {
 }
 interface Tile {
   type: AnomalyTypeKey
+  tag: string
   label: string
   node: GraphNode | null
   sentence: string
@@ -62,7 +68,7 @@ const tiles = computed<Tile[]>(() => {
     const group = props.nodes.filter((n) => n.is_anomaly === 1 && n.anomaly_type === type)
     const label = ANOMALY_TYPES[type].label
     if (!group.length) {
-      return { type, label, node: null, sentence: '当前数据集中没有这类账号', metrics: [] }
+      return { type, tag: TOPO_TAG[type], label, node: null, sentence: '当前数据集中没有这类账号', metrics: [] }
     }
     const deptDegree = (n: GraphNode) => {
       const ds = new Set<string>()
@@ -84,14 +90,14 @@ const tiles = computed<Tile[]>(() => {
     let sentence = ''
     let metrics: Metric[] = []
     if (type === 'spammer') {
-      sentence = `关注了 ${rep.out_degree} 人，只有 ${rep.in_degree} 人回关`
+      sentence = `单向关注了 ${rep.out_degree} 人，仅 ${rep.in_degree} 人回关`
       metrics = [
         { label: '出度', value: String(rep.out_degree) },
         { label: '聚类系数', value: fmt2(rep.clustering_coef) },
         { label: '异常得分', value: scoreText(rep), highlight: true },
       ]
     } else if (type === 'clique') {
-      sentence = `${group.length} 个号互相全关注，抱团刷热度`
+      sentence = `${group.length} 个号全互联抱团，制造虚假热度`
       metrics = [
         { label: '聚类系数', value: fmt2(rep.clustering_coef) },
         { label: '互关率', value: `${Math.round((rep.reciprocity || 0) * 100)}%` },
@@ -99,14 +105,14 @@ const tiles = computed<Tile[]>(() => {
       ]
     } else {
       const dCount = deptDegree(rep)
-      sentence = `随机连接 ${dCount} 个院系，好友之间互不认识`
+      sentence = `随机跨越 ${dCount} 个院系，好友互不相识`
       metrics = [
         { label: '跨院连接', value: String(dCount) },
         { label: '聚类系数', value: fmt2(rep.clustering_coef) },
         { label: '异常得分', value: scoreText(rep), highlight: true },
       ]
     }
-    return { type, label, node: rep, sentence, metrics }
+    return { type, tag: TOPO_TAG[type], label, node: rep, sentence, metrics }
   })
 })
 
@@ -121,32 +127,32 @@ function open(t: Tile) {
       :is="t.node ? 'button' : 'div'"
       v-for="(t, i) in tiles"
       :key="t.type"
-      :ref="(el: unknown) => (tileEls[i].value = (el as HTMLElement) ?? null)"
       :type="t.node ? 'button' : undefined"
       class="print tile"
       :class="{ 'print--link': t.node }"
       :aria-label="t.node ? `${t.label}：${t.sentence}，查看 ${t.node.nickname} 的社交圈` : undefined"
+      @mouseenter="hoveredIdx = i"
+      @mouseleave="hoveredIdx = null"
       @click="open(t)"
     >
       <div class="print__stage">
-        <AnomalyGlyph :type="t.type" :size="244" :play="inView[i].value" />
+        <span class="print__tag">{{ t.tag }}</span>
+        <AnomalySpecimenCanvas :type="t.type" :active="active" :boosted="hoveredIdx === i" />
       </div>
+
       <div class="print__body">
         <h3 class="print__title">{{ t.label }}</h3>
         <p class="print__line">{{ t.sentence }}</p>
-        <div v-if="t.metrics.length" class="print__metrics num">
-          <span
-            v-for="m in t.metrics"
-            :key="m.label"
-            class="metric-chip"
-            :class="{ 'metric-chip--danger': m.highlight }"
-          >
-            <span class="metric-chip__k">{{ m.label }}</span>
-            <strong class="metric-chip__v">{{ m.value }}</strong>
-          </span>
-        </div>
+
+        <dl v-if="t.metrics.length" class="print__stats">
+          <div v-for="m in t.metrics" :key="m.label" class="pstat">
+            <dd class="pstat__v num" :class="{ 'is-danger': m.highlight }">{{ m.value }}</dd>
+            <dt class="pstat__k">{{ m.label }}</dt>
+          </div>
+        </dl>
+
         <div v-if="t.node" class="print__who">
-          <span>代表样本：{{ t.node.nickname || t.node.id }}</span>
+          <span class="print__sample">代表样本 · {{ t.node.nickname || t.node.id }}</span>
           <span class="print__go">
             查看社交圈
             <ArrowUpRight :size="14" :stroke-width="2" />
@@ -166,7 +172,7 @@ function open(t: Tile) {
 .print {
   display: flex;
   flex-direction: column;
-  padding: 20px;
+  padding: 16px;
   text-align: left;
   color: inherit;
   font: inherit;
@@ -179,95 +185,120 @@ function open(t: Tile) {
   cursor: pointer;
 }
 .print--link:hover {
-  border-color: var(--hairline-strong);
-  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--danger) 38%, var(--hairline-strong));
+  transform: translateY(-5px);
   box-shadow: var(--shadow-pop);
 }
 .print--link:active {
-  transform: translateY(0) scale(0.99);
+  transform: translateY(-1px) scale(0.99);
 }
+
 .print__stage {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 4 / 3;
-  border-radius: var(--r-card);
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 18px;
   background-color: var(--bg-inset);
-  background-image: var(--stage-glow);
+  background-image:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--danger) 10%, transparent) 0%, transparent 72%);
   border: 1px solid var(--hairline);
   overflow: hidden;
 }
+.print__tag {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: var(--nav-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--hairline);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  pointer-events: none;
+}
+
 .print__body {
-  padding: 22px 6px 4px;
+  padding: 18px 8px 4px;
   display: flex;
   flex-direction: column;
   flex: 1;
 }
 .print__title {
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 700;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
 }
 .print__line {
-  margin-top: 6px;
-  font-size: 16.5px;
+  margin-top: 5px;
+  font-size: 15px;
   color: var(--text-2);
 }
-.print__metrics {
-  margin-top: 16px;
-  display: flex;
-  flex-wrap: wrap;
+
+.print__stats {
+  margin: 16px 0 0;
+  padding: 13px 0;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
-.metric-chip {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  background: var(--bg-raised-2);
-  border: 1px solid var(--hairline);
-  font-size: 13px;
+.pstat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
-.metric-chip__k {
-  color: var(--text-2);
+.pstat + .pstat {
+  padding-left: 10px;
+  border-left: 1px solid var(--hairline);
 }
-.metric-chip__v {
-  font-weight: 600;
+.pstat__v {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
   color: var(--text);
 }
-.metric-chip--danger {
-  background: var(--danger-soft);
-  border-color: transparent;
-}
-.metric-chip--danger .metric-chip__k,
-.metric-chip--danger .metric-chip__v {
+.pstat__v.is-danger {
   color: var(--danger);
 }
+.pstat__k {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
 .print__who {
-  margin-top: auto;
-  padding-top: 18px;
+  margin-top: 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 13.5px;
+  gap: 10px;
+  font-size: 13px;
   color: var(--text-3);
+}
+.print__sample {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .print__go {
   display: inline-flex;
   align-items: center;
   gap: 3px;
   color: var(--accent);
-  font-weight: 500;
-  opacity: 0.85;
-  transition:
-    opacity var(--dur-1) var(--ease),
-    transform var(--dur-1) var(--ease);
+  font-weight: 600;
+  flex-shrink: 0;
+  transition: transform var(--dur-1) var(--ease);
 }
 .print--link:hover .print__go {
-  opacity: 1;
-  transform: translateX(2px);
+  transform: translateX(3px);
 }
+
 @media (max-width: 960px) {
   .prints {
     grid-template-columns: 1fr;

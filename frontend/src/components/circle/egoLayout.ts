@@ -70,9 +70,9 @@ function wrapAngle(a: number): number {
 
 export function computeEgoLayout(graph: GraphData | null, w: number, h: number): EgoLayout {
   const cx = w / 2
-  const cy = h / 2
-  const rBand = Math.max(120, Math.min(h / 2 - 34, w / 2 - 128))
-  const r2 = rBand - 40
+  const cy = h / 2 + 6
+  const rBand = Math.max(114, Math.min(h / 2 - 44, w / 2 - 134))
+  const r2 = rBand - 36
   const r1 = rBand * 0.48
   const empty: EgoLayout = {
     cx,
@@ -232,7 +232,7 @@ export function computeEgoLayout(graph: GraphData | null, w: number, h: number):
           hop,
           x: cx + rr * Math.cos(a),
           y: cy + rr * Math.sin(a),
-          r: hop === 1 ? 4.5 + Math.min(3.5, Math.sqrt(Math.max(0, n.degree)) * 0.6) : 3.2,
+          r: hop === 1 ? 5.2 + Math.min(3.6, Math.sqrt(Math.max(0, n.degree)) * 0.62) : 3.6,
           anomaly: isFlagged(n),
           rel,
         })

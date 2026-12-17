@@ -87,6 +87,12 @@
 .data-page .records-table .el-table__cell {
   padding: 10px 0;
 }
+.data-page .records-table .el-table__cell:first-child .cell {
+  padding-left: 12px;
+}
+.data-page .records-table .el-table__cell:last-child .cell {
+  padding-right: 12px;
+}
 .data-page .records-table .el-table__row {
   transition: background-color var(--dur-1) var(--ease);
 }

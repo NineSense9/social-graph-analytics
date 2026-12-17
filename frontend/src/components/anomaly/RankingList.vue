@@ -134,7 +134,13 @@ function open(r: AnomalyRankingItem) {
             <span class="rank__dname">{{ r.department || '未分组' }}</span>
           </span>
           <span class="rank__score">
-            <span class="rank__track"><span class="rank__fill" :style="{ width: `${r.anomaly_score * 100}%` }" /></span>
+            <span class="rank__track">
+              <span
+                class="rank__fill"
+                :class="{ 'is-high': r.predicted_anomaly === 1 || r.anomaly_score >= 0.7 }"
+                :style="{ width: `${r.anomaly_score * 100}%` }"
+              />
+            </span>
             <span class="num rank__score-val">{{ score2(r.anomaly_score) }}</span>
           </span>
           <span class="rank__c-methods">
@@ -277,7 +283,11 @@ function open(r: AnomalyRankingItem) {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--text);
+  background: var(--text-2);
+  transition: width 540ms var(--ease);
+}
+.rank__fill.is-high {
+  background: var(--danger);
 }
 .rank__score-val {
   font-size: var(--fs-small);

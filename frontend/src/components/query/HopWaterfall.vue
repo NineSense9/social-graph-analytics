@@ -89,7 +89,7 @@ function pct(v: number): string {
       <span />
     </div>
 
-    <div v-for="r in rows" :key="r.hop" class="wf__row">
+    <div v-for="(r, idx) in rows" :key="r.hop" class="wf__row" :style="{ '--ri': idx }">
       <div class="wf__label">
         <span class="wf__hop">第 {{ r.hop }} 步</span>
         <span class="wf__count num">{{ r.count }}<small> 人</small></span>
@@ -215,9 +215,22 @@ function pct(v: number): string {
   gap: 2px;
   border-radius: 0 12px 12px 0;
   overflow: hidden;
+  transform-origin: left center;
+  animation: wf-grow 580ms var(--ease) both;
+  animation-delay: calc(var(--ri, 0) * 85ms);
   transition:
     left var(--dur-3) var(--ease),
     width var(--dur-3) var(--ease);
+}
+@keyframes wf-grow {
+  from {
+    opacity: 0;
+    transform: scaleX(0.15);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
 }
 .wf__bar--first {
   border-radius: 12px;
@@ -229,6 +242,11 @@ function pct(v: number): string {
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 55%);
+  transition: filter var(--dur-1) var(--ease);
+}
+.wf__seg:hover {
+  filter: brightness(1.1);
 }
 .wf__seg-n {
   font-size: 14px;

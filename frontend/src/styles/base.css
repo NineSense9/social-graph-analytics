@@ -21,7 +21,18 @@ body {
 }
 
 #app {
+  position: relative;
   min-height: 100vh;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 520px;
+  background: var(--page-glow);
+  pointer-events: none;
+  z-index: 0;
 }
 
 h1,
@@ -82,9 +93,35 @@ button {
 
 /* Page container used by every working page (clears floating capsule navbar) */
 .page {
+  position: relative;
+  z-index: 1;
   max-width: var(--content-max);
   margin: 0 auto;
   padding: calc(var(--nav-h) + 22px + var(--s-7)) var(--page-pad) var(--s-9);
+}
+
+.page > * {
+  animation: page-block-in 540ms var(--ease) both;
+}
+.page > *:nth-child(2) {
+  animation-delay: 55ms;
+}
+.page > *:nth-child(3) {
+  animation-delay: 110ms;
+}
+.page > *:nth-child(4) {
+  animation-delay: 165ms;
+}
+
+@keyframes page-block-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .page-title {
@@ -102,10 +139,15 @@ button {
 
 /* Tile = the one surface primitive (no nesting tiles inside tiles) */
 .tile {
-  background: var(--bg-raised);
+  background-color: var(--bg-raised);
+  background-image: var(--tile-sheen);
   border-radius: var(--r-tile);
   box-shadow: var(--shadow-tile);
   border: 1px solid var(--hairline);
+  transition:
+    border-color var(--dur-2) var(--ease),
+    box-shadow var(--dur-2) var(--ease),
+    background-color var(--dur-2) var(--ease);
 }
 
 .tile-title {

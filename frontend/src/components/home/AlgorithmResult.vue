@@ -2,7 +2,7 @@
 /**
  * Four detection methods side by side, plus the signature comparison capsule strip.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowRight } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -105,6 +105,35 @@ const bestSummary = computed(() => {
 })
 
 const fmt = (v: number | undefined) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2))
+
+/* Smooth count-up when scrolled into view or new result arrives */
+const animProgress = ref(0)
+let animRaf = 0
+function playCountUp() {
+  cancelAnimationFrame(animRaf)
+  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    animProgress.value = 1
+    return
+  }
+  const start = performance.now()
+  const dur = 950
+  animProgress.value = 0
+  const step = (now: number) => {
+    const t = Math.min(1, (now - start) / dur)
+    animProgress.value = t === 1 ? 1 : 1 - Math.pow(2, -10 * t)
+    if (t < 1) animRaf = requestAnimationFrame(step)
+  }
+  animRaf = requestAnimationFrame(step)
+}
+
+watch(
+  () => [seen.value, result.value] as const,
+  ([isSeen, res]) => {
+    if (isSeen && res) playCountUp()
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => cancelAnimationFrame(animRaf))
 </script>
 
 <template>
@@ -125,11 +154,11 @@ const fmt = (v: number | undefined) => (v == null || !Number.isFinite(v) ? '—'
         <template v-if="c.res">
           <template v-if="hasTruth">
             <div class="mcard__score-row">
-              <span class="mcard__big num">{{ fmt(c.res.f1 ?? undefined) }}</span>
+              <span class="mcard__big num">{{ fmt((c.res.f1 ?? 0) * animProgress) }}</span>
               <span class="mcard__unit">F1</span>
             </div>
             <div class="mcard__bar">
-              <span class="mcard__bar-fill" :style="{ width: `${Math.round((c.res.f1 || 0) * 100)}%` }" />
+              <span class="mcard__bar-fill" :style="{ width: `${Math.round((c.res.f1 || 0) * animProgress * 100)}%` }" />
             </div>
             <div class="mcard__meta num">
               <span>AUC {{ fmt(c.res.auc ?? undefined) }}</span>
@@ -193,13 +222,26 @@ const fmt = (v: number | undefined) => (v == null || !Number.isFinite(v) ? '—'
   padding: 24px 22px;
   display: flex;
   flex-direction: column;
-  transition: transform var(--dur-2) var(--ease);
+  transition:
+    transform var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease),
+    box-shadow var(--dur-2) var(--ease);
+}
+.mcard:hover {
+  transform: translateY(-3px);
+  border-color: var(--hairline-strong);
 }
 .mcard--best {
   border-color: var(--accent);
+  background-image:
+    radial-gradient(ellipse 90% 70% at 50% 0%, var(--accent-soft), transparent 72%),
+    var(--tile-sheen);
   box-shadow:
     0 0 0 1px var(--accent),
     var(--shadow-tile);
+}
+.mcard--best:hover {
+  border-color: var(--accent);
 }
 .mcard__top {
   display: flex;

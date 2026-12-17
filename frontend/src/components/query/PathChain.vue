@@ -152,6 +152,9 @@ function open(id: string) {
 :root[data-theme='light'] .card--end {
   border: 2px solid var(--accent);
   padding: 17px 15px 19px;
+  background-image:
+    radial-gradient(ellipse 90% 65% at 50% 0%, var(--accent-soft), transparent 72%),
+    var(--tile-sheen);
 }
 .card--end:hover {
   border-color: var(--accent);
@@ -218,10 +221,39 @@ function open(id: string) {
   margin-top: -1px;
   background: var(--hairline-strong);
   transform-origin: left center;
+  overflow: hidden;
+}
+.link__line::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 42%;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  animation: link-comet-fwd 2.1s ease-in-out infinite;
+}
+.link--backward .link__line::after {
+  animation-name: link-comet-back;
+}
+@keyframes link-comet-fwd {
+  0% {
+    left: -45%;
+  }
+  100% {
+    left: 105%;
+  }
+}
+@keyframes link-comet-back {
+  0% {
+    left: 105%;
+  }
+  100% {
+    left: -45%;
+  }
 }
 .link--mutual .link__line {
   background: var(--accent);
-  opacity: 0.55;
+  opacity: 0.65;
 }
 .link__label {
   position: relative;

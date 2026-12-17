@@ -81,6 +81,12 @@ function runtime(ms: number | undefined) {
           <span class="board__f1 num">{{ (r.f1 * progress).toFixed(2) }}</span>
           <span class="board__f1-label">F1</span>
         </div>
+        <div class="board__bar" aria-hidden="true">
+          <span
+            class="board__bar-fill"
+            :style="{ width: `${Math.round(r.f1 * progress * 100)}%`, background: meta.id === bestId ? 'var(--accent)' : meta.cssColor }"
+          />
+        </div>
         <dl class="board__metrics">
           <div>
             <dt>精确率</dt>
@@ -125,13 +131,26 @@ function runtime(ms: number | undefined) {
   padding: var(--s-5);
   display: flex;
   flex-direction: column;
-  transition: box-shadow var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease);
+  transition:
+    transform var(--dur-2) var(--ease),
+    box-shadow var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease);
+}
+.board__card:hover {
+  transform: translateY(-3px);
+  border-color: var(--hairline-strong);
 }
 .board__card.is-best {
   border-color: var(--accent);
+  background-image:
+    radial-gradient(ellipse 90% 65% at 50% 0%, var(--accent-soft), transparent 72%),
+    var(--tile-sheen);
   box-shadow:
     0 0 0 1px var(--accent),
     var(--shadow-tile);
+}
+.board__card.is-best:hover {
+  border-color: var(--accent);
 }
 :root[data-theme='light'] .board__card.is-best {
   border-color: var(--accent);
@@ -199,6 +218,21 @@ function runtime(ms: number | undefined) {
   font-size: var(--fs-small);
   font-weight: 600;
   color: var(--text-2);
+}
+.board__card.is-best .board__f1 {
+  color: var(--accent);
+}
+.board__bar {
+  margin-top: 14px;
+  height: 5px;
+  border-radius: var(--r-pill);
+  background: var(--bg-raised-2);
+  overflow: hidden;
+}
+.board__bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
 }
 .board__metrics {
   margin: var(--s-4) 0 0;

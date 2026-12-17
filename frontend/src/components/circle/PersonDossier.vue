@@ -258,8 +258,10 @@ function goPath() {
   color: var(--success);
 }
 .status--danger {
-  padding: 12px 14px;
-  background: var(--danger-soft);
+  padding: 13px 15px;
+  background-color: var(--danger-soft);
+  background-image: radial-gradient(ellipse 80% 90% at 0% 50%, var(--danger-soft), transparent 75%);
+  border: 1px solid color-mix(in srgb, var(--danger) 26%, transparent);
   color: var(--danger);
 }
 .status__glyph {
@@ -309,8 +311,14 @@ function goPath() {
   padding: 0;
 }
 .row {
-  padding: 12px 0;
+  padding: 12px 8px;
+  margin: 0 -8px;
+  border-radius: 10px;
   border-top: 1px solid var(--hairline);
+  transition: background-color var(--dur-1) var(--ease);
+}
+.row:hover {
+  background: var(--bg-hover);
 }
 .row:first-child {
   border-top: 0;
@@ -350,6 +358,9 @@ function goPath() {
   border-radius: 3px;
   background: var(--text-3);
   opacity: 0.55;
+  transition:
+    left var(--dur-3) var(--ease),
+    width var(--dur-3) var(--ease);
 }
 .bar__marker {
   position: absolute;
@@ -360,7 +371,12 @@ function goPath() {
   border-radius: 50%;
   background: var(--text);
   box-shadow: 0 0 0 2.5px var(--bg-raised);
-  transition: left var(--dur-2) var(--ease);
+  transition:
+    left var(--dur-3) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+.row:hover .bar__marker {
+  transform: scale(1.2);
 }
 .row.is-out .bar__marker {
   background: var(--danger);

@@ -190,11 +190,11 @@ const shape = computed(() => {
         v-if="p.glow"
         :cx="p.x"
         :cy="p.y"
-        :r="p.r * 2.15"
+        :r="p.r * 2.35"
         :fill="p.color"
-        fill-opacity="0.22"
-        class="glyph__dot"
-        :style="{ animationDelay: `${180 + i * 7}ms` }"
+        fill-opacity="0.24"
+        class="glyph__dot glyph__halo"
+        :style="{ animationDelay: `${180 + i * 7}ms, ${900 + (i % 5) * 260}ms` }"
       />
       <circle
         :cx="p.x"
@@ -224,6 +224,22 @@ const shape = computed(() => {
   animation: glyph-pop 560ms var(--ease) both;
   transform-box: fill-box;
   transform-origin: center;
+}
+.glyph.is-playing .glyph__halo {
+  animation:
+    glyph-pop 560ms var(--ease) both,
+    glyph-breathe 2.8s ease-in-out infinite;
+}
+@keyframes glyph-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    fill-opacity: 0.2;
+  }
+  50% {
+    transform: scale(1.28);
+    fill-opacity: 0.36;
+  }
 }
 @keyframes glyph-draw {
   from {

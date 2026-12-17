@@ -165,11 +165,22 @@ async function usePreset(p: DatasetPreset, title: string, reload = false) {
   flex-direction: column;
   padding: var(--s-6) var(--s-6) var(--s-5);
   min-height: 360px;
-  transition: outline-color var(--dur-2) var(--ease);
+  transition:
+    transform var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease),
+    box-shadow var(--dur-2) var(--ease),
+    outline-color var(--dur-2) var(--ease);
+}
+.preset:hover {
+  transform: translateY(-3px);
+  border-color: var(--hairline-strong);
 }
 .preset.is-active {
   outline: 1.5px solid var(--accent);
   outline-offset: -1.5px;
+  background-image:
+    radial-gradient(ellipse 90% 60% at 50% 0%, var(--accent-soft), transparent 70%),
+    var(--tile-sheen);
 }
 .preset__top {
   display: flex;

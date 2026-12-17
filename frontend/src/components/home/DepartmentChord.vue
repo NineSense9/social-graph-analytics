@@ -217,6 +217,7 @@ const takeaway = computed(() => {
           v-for="(p, i) in model.pairs"
           :key="p.a + p.b"
           class="pair"
+          :class="{ 'is-hot': hover === model.groups.indexOf(p.a) || hover === model.groups.indexOf(p.b) }"
           @mouseenter="hover = model.groups.indexOf(p.a)"
           @mouseleave="hover = null"
         >
@@ -301,9 +302,20 @@ const takeaway = computed(() => {
   grid-template-columns: 28px 1fr auto;
   align-items: center;
   gap: 8px;
-  padding: 14px 0;
+  padding: 14px 10px;
+  margin: 0 -10px;
+  border-radius: 12px;
   border-bottom: 1px solid var(--hairline);
   font-size: var(--fs-body);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+.pair:hover,
+.pair.is-hot {
+  background: var(--bg-hover);
+  transform: translateX(4px);
 }
 .pair:last-child {
   border-bottom: 0;

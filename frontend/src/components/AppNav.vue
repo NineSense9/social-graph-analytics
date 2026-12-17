@@ -166,17 +166,18 @@ function isActive(to: string) {
 .tab.is-active {
   color: var(--text);
   font-weight: 600;
+  background: var(--bg-hover);
 }
 
 .tab.is-active::after {
   content: '';
   position: absolute;
   left: 50%;
-  bottom: 0;
-  width: 22px;
+  bottom: 2px;
+  width: 20px;
   height: 2px;
   border-radius: 2px;
-  background: var(--text);
+  background: var(--accent);
   transform: translateX(-50%);
 }
 
@@ -197,6 +198,16 @@ function isActive(to: string) {
 .dot--on {
   background: var(--success);
   box-shadow: 0 0 0 3px var(--success-soft);
+  animation: nav-dot-pulse 2.6s ease-in-out infinite;
+}
+@keyframes nav-dot-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px var(--success-soft);
+  }
+  50% {
+    box-shadow: 0 0 0 6px transparent;
+  }
 }
 .dot--warn {
   background: var(--warning);

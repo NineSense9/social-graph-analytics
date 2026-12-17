@@ -264,9 +264,16 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
           </radialGradient>
         </defs>
 
-        <circle class="halo" :cx="layout.cx" :cy="layout.cy" :r="layout.r1 * 1.05" fill="url(#ego-halo)" />
+        <circle class="halo" :cx="layout.cx" :cy="layout.cy" :r="layout.r1 * 1.08" fill="url(#ego-halo)" />
         <circle class="guide" :cx="layout.cx" :cy="layout.cy" :r="layout.r1" />
         <circle class="guide" :cx="layout.cx" :cy="layout.cy" :r="layout.r2" />
+        <circle
+          class="guide-orbit"
+          :cx="layout.cx"
+          :cy="layout.cy"
+          :r="layout.r2 + 11"
+          :style="{ transformOrigin: `${layout.cx}px ${layout.cy}px` }"
+        />
 
         <!-- Department sectors on the outer edge -->
         <g class="sectors">
@@ -449,6 +456,20 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
 
 .halo {
   pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ego-halo-breathe 4.2s ease-in-out infinite;
+}
+@keyframes ego-halo-breathe {
+  0%,
+  100% {
+    transform: scale(0.96);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
 }
 :root[data-theme='light'] .halo {
   opacity: 0.45;
@@ -457,6 +478,19 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
   fill: none;
   stroke: var(--hairline-strong);
   stroke-width: 1;
+}
+.guide-orbit {
+  fill: none;
+  stroke: var(--hairline);
+  stroke-width: 1;
+  stroke-dasharray: 2 10;
+  pointer-events: none;
+  animation: ego-orbit-spin 84s linear infinite;
+}
+@keyframes ego-orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .sector-arc {
   fill: none;
@@ -502,14 +536,20 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
   pointer-events: none;
 }
 .hl-solid {
-  stroke-width: 2;
+  stroke-width: 2.1;
 }
 .hl-dashed {
-  stroke-dasharray: 4 5;
+  stroke-dasharray: 5 5;
+  animation: ego-dash-flow 0.9s linear infinite;
+}
+@keyframes ego-dash-flow {
+  to {
+    stroke-dashoffset: -20;
+  }
 }
 .hl-soft {
-  stroke-width: 1;
-  opacity: 0.55;
+  stroke-width: 1.15;
+  opacity: 0.6;
 }
 
 .node {
@@ -540,6 +580,16 @@ const ready = computed(() => Boolean(props.data) && size.value.w > 0)
   fill: none;
   stroke: var(--danger);
   stroke-width: 1.5;
+  animation: ego-anom-pulse 2.4s ease-in-out infinite;
+}
+@keyframes ego-anom-pulse {
+  0%,
+  100% {
+    stroke-opacity: 0.95;
+  }
+  50% {
+    stroke-opacity: 0.35;
+  }
 }
 .node__hit {
   fill: transparent;

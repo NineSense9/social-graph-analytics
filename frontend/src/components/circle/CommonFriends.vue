@@ -139,7 +139,7 @@ function setChip(el: unknown) {
           <UiButton variant="secondary" @click="emit('path')"><Route :size="16" :stroke-width="1.8" />看看他们之间的最短路径</UiButton>
         </EmptyState>
         <ul v-else class="chips">
-          <li v-for="p in friends" :key="p.id">
+          <li v-for="(p, idx) in friends" :key="p.id" class="chips__item" :style="{ '--ci': idx }">
             <button
               :ref="setChip"
               type="button"
@@ -244,9 +244,16 @@ function setChip(el: unknown) {
   transition: opacity var(--dur-1) var(--ease), stroke var(--dur-1) var(--ease);
 }
 .cf__lines g.is-hot path {
-  stroke: var(--text);
-  stroke-width: 1.8;
+  stroke: var(--accent);
+  stroke-width: 2;
   opacity: 1;
+  stroke-dasharray: 6 4;
+  animation: cf-flow 0.8s linear infinite;
+}
+@keyframes cf-flow {
+  to {
+    stroke-dashoffset: -20;
+  }
 }
 
 .side {
@@ -310,6 +317,20 @@ function setChip(el: unknown) {
   padding: 0;
   list-style: none;
 }
+.chips__item {
+  animation: cf-chip-in 420ms var(--ease) both;
+  animation-delay: calc(min(var(--ci, 0), 14) * 32ms);
+}
+@keyframes cf-chip-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 .chip {
   display: inline-flex;
   align-items: center;
@@ -322,11 +343,17 @@ function setChip(el: unknown) {
   color: var(--text);
   font-size: var(--fs-small);
   cursor: pointer;
-  transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease),
+    box-shadow var(--dur-1) var(--ease);
 }
 .chip:hover {
   background: var(--bg-raised);
-  border-color: var(--text-3);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-tile);
 }
 .chip:active {
   transform: scale(0.97);

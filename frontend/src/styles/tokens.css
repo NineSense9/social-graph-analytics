@@ -10,11 +10,17 @@
 
   /* Surfaces */
   --bg: #000000;
-  --hero-bg: radial-gradient(ellipse 64% 62% at 66% 48%, #0d1324 0%, #04050a 58%, #000000 100%);
-  --bg-raised: #141416;
-  --bg-raised-2: #1d1d20;
-  --bg-inset: #090a0d;
-  --stage-glow: radial-gradient(circle at 50% 50%, rgba(255, 69, 58, 0.09) 0%, rgba(9, 10, 13, 0) 70%);
+  --hero-bg:
+    radial-gradient(ellipse 62% 60% at 67% 48%, rgba(22, 34, 68, 0.72) 0%, rgba(7, 10, 20, 0.46) 54%, rgba(0, 0, 0, 0) 100%),
+    radial-gradient(ellipse 42% 48% at 20% 52%, rgba(41, 151, 255, 0.055) 0%, rgba(0, 0, 0, 0) 72%),
+    #000000;
+  --page-glow:
+    radial-gradient(ellipse 76% 420px at 50% -60px, rgba(41, 151, 255, 0.11) 0%, rgba(94, 92, 230, 0.045) 46%, rgba(0, 0, 0, 0) 80%);
+  --bg-raised: #131418;
+  --bg-raised-2: #1c1d22;
+  --bg-inset: #090a0e;
+  --tile-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.032) 0%, rgba(255, 255, 255, 0) 42%);
+  --stage-glow: radial-gradient(circle at 50% 50%, rgba(255, 69, 58, 0.12) 0%, rgba(9, 10, 13, 0) 70%);
   --bg-hover: rgba(255, 255, 255, 0.06);
   --bg-active: rgba(255, 255, 255, 0.11);
   --nav-bg: rgba(20, 20, 23, 0.76);
@@ -77,12 +83,16 @@
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --bg: #f4f5f8;
-  --hero-bg: radial-gradient(ellipse 66% 64% at 66% 48%, #ffffff 0%, #f4f5f9 64%, #eaecf2 100%);
+  --bg: #f4f5f9;
+  --hero-bg:
+    radial-gradient(ellipse 64% 62% at 67% 48%, #ffffff 0%, #f4f6fb 60%, #e9ecf4 100%);
+  --page-glow:
+    radial-gradient(ellipse 78% 420px at 50% -60px, rgba(255, 255, 255, 0.96) 0%, rgba(29, 125, 250, 0.055) 48%, rgba(244, 245, 249, 0) 82%);
   --bg-raised: #ffffff;
-  --bg-raised-2: #f3f4f7;
+  --bg-raised-2: #f2f4f8;
   --bg-inset: #f6f7fb;
-  --stage-glow: radial-gradient(circle at 50% 50%, rgba(227, 48, 42, 0.07) 0%, rgba(246, 247, 251, 0) 70%);
+  --tile-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 45%);
+  --stage-glow: radial-gradient(circle at 50% 50%, rgba(227, 48, 42, 0.085) 0%, rgba(246, 247, 251, 0) 70%);
   --bg-hover: rgba(15, 23, 42, 0.045);
   --bg-active: rgba(15, 23, 42, 0.08);
   --nav-bg: rgba(255, 255, 255, 0.84);
